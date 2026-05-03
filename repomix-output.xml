@@ -1,0 +1,4599 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.env.local.example
+.gitignore
+next.config.js
+package.json
+postcss.config.js
+public/favicon.ico
+public/icons/apple-touch-icon.png
+public/icons/icon-192.png
+public/icons/icon-512.png
+public/icons/icon-maskable-192.png
+public/icons/icon-maskable-512.png
+public/manifest.json
+public/sw.js
+README.md
+src/app/(app)/chat/page.tsx
+src/app/(app)/configuracion/page.tsx
+src/app/(app)/dashboard/page.tsx
+src/app/(app)/finanzas/page.tsx
+src/app/(app)/layout.tsx
+src/app/(app)/metas/page.tsx
+src/app/(app)/reportes/page.tsx
+src/app/(app)/tiempo/page.tsx
+src/app/(auth)/login/page.tsx
+src/app/(auth)/signup/page.tsx
+src/app/api/chat/route.ts
+src/app/globals.css
+src/app/layout.tsx
+src/app/page.tsx
+src/components/AppNav.tsx
+src/components/chat/ChatInterface.tsx
+src/components/finanzas/TransactionForm.tsx
+src/components/GoalsManager.tsx
+src/components/ReportsView.tsx
+src/components/ServiceWorkerRegister.tsx
+src/components/SettingsForm.tsx
+src/components/tiempo/TimeManager.tsx
+src/lib/gemini/client.ts
+src/lib/supabase/client.ts
+src/lib/supabase/server.ts
+src/lib/utils.ts
+src/middleware.ts
+src/types/index.ts
+supabase/schema.sql
+tailwind.config.ts
+tsconfig.json
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path=".env.local.example">
+# ===========================================================
+# Variables de entorno - Copia este archivo como .env.local
+# y completa con tus claves reales
+# ===========================================================
+
+# --- Supabase (base de datos y autenticación) ---
+# Las consigues en: https://app.supabase.com -> Project Settings -> API
+NEXT_PUBLIC_SUPABASE_URL=https://TU-PROYECTO.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=TU_ANON_KEY_AQUI
+
+# --- Google Gemini API (chatbot) ---
+# La consigues GRATIS en: https://aistudio.google.com/apikey
+GEMINI_API_KEY=TU_GEMINI_API_KEY_AQUI
+GEMINI_MODEL=gemini-2.5-flash
+
+# --- App ---
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+</file>
+
+<file path=".gitignore">
+node_modules
+.next
+out
+build
+dist
+.env
+.env.local
+.env.*.local
+.DS_Store
+*.log
+.vercel
+next-env.d.ts
+</file>
+
+<file path="next.config.js">
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+      {
+        source: "/manifest.json",
+        headers: [
+          { key: "Content-Type", value: "application/manifest+json" },
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+        ],
+      },
+    ];
+  },
+};
+
+module.exports = nextConfig;
+</file>
+
+<file path="package.json">
+{
+  "name": "finanzas-tiempo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "@supabase/ssr": "^0.5.2",
+    "@supabase/supabase-js": "^2.45.4",
+    "class-variance-authority": "^0.7.0",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.1.0",
+    "lucide-react": "^0.451.0",
+    "next": "14.2.15",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.13.0",
+    "tailwind-merge": "^2.5.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.5",
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.0",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "14.2.15",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.13",
+    "typescript": "^5.6.3"
+  }
+}
+</file>
+
+<file path="postcss.config.js">
+module.exports = {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+};
+</file>
+
+<file path="public/manifest.json">
+{
+  "name": "Finanzas y Tiempo",
+  "short_name": "F&T",
+  "description": "Control personal de finanzas y tiempo con asistente IA",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0a0a0b",
+  "theme_color": "#7c5cff",
+  "categories": ["productivity", "finance", "lifestyle"],
+  "lang": "es",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Chat con IA",
+      "short_name": "Chat",
+      "description": "Hablar con tu asistente personal",
+      "url": "/chat",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Dashboard",
+      "short_name": "Inicio",
+      "url": "/dashboard",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
+</file>
+
+<file path="public/sw.js">
+// Service Worker simple y robusto - sin dependencias externas
+const CACHE_NAME = "finanzas-tiempo-v1";
+const STATIC_ASSETS = [
+  "/",
+  "/dashboard",
+  "/chat",
+  "/finanzas",
+  "/tiempo",
+  "/metas",
+  "/manifest.json",
+];
+
+// Instalar: cachear assets estáticos
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(STATIC_ASSETS).catch(() => {
+        // Ignorar errores de assets que aún no existen en build
+      });
+    })
+  );
+  self.skipWaiting();
+});
+
+// Activar: limpiar cachés antiguos
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      )
+    )
+  );
+  self.clients.claim();
+});
+
+// Fetch: estrategia network-first para API, cache-first para estáticos
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+
+  // No interceptar requests que no sean GET o que sean a otro origen
+  if (request.method !== "GET" || url.origin !== self.location.origin) {
+    return;
+  }
+
+  // API routes: siempre red, no cachear
+  if (url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  // Páginas y assets: network-first con fallback a caché
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const cloned = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, cloned));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request).then((res) => res || caches.match("/")))
+  );
+});
+</file>
+
+<file path="README.md">
+# Finanzas y Tiempo
+
+Tu asistente personal con IA para controlar dinero, tiempo, tareas y metas.
+Le hablas natural ("gasté 25 mil en almuerzo", "mañana a las 3pm reunión") y la app lo registra y organiza por ti.
+
+Funciona en tu **celular** y tu **portátil** con los mismos datos sincronizados en la nube.
+
+---
+
+## Lo que vas a hacer (vista general)
+
+Vas a hacer 5 cosas, en este orden. **No saltes pasos.**
+
+1. Instalar Node.js en tu portátil (programa que corre la app).
+2. Crear cuenta en **Supabase** (la base de datos donde se guardan tus datos en la nube).
+3. Crear una llave gratis de **Google Gemini** (la IA que conversa contigo).
+4. Probar la app en tu portátil para confirmar que todo funciona.
+5. Subirla a internet con **Vercel** (gratis) e instalarla en tu celular y portátil como app.
+
+Tiempo estimado: **45-60 minutos** la primera vez. Después, abrir la app es 1 click.
+
+> 💡 Si te trabas en algún paso, busca al final del README la sección **Solución de problemas**.
+
+---
+
+## PASO 1 — Instalar Node.js en tu portátil
+
+Node.js es un programa gratis que necesita la app para funcionar en tu computador.
+
+1. Entra a 👉 https://nodejs.org/es/download
+2. Descarga la versión **LTS** (la recomendada, botón verde grande).
+3. Instálalo dándole **Siguiente** a todo (acepta los valores por defecto).
+4. Cuando termine, abre la **Terminal** (en Windows: busca `cmd` o `PowerShell`. En Mac: `Terminal`).
+5. Escribe esto y dale Enter:
+   ```
+   node --version
+   ```
+   Debe aparecerte algo como `v20.x.x` o `v22.x.x`. Si aparece, perfecto. Si dice "comando no encontrado", reinicia el computador y prueba de nuevo.
+
+---
+
+## PASO 2 — Crear cuenta en Supabase (base de datos)
+
+Supabase guarda todos tus datos en la nube. **Plan gratis es más que suficiente** para uso personal.
+
+### 2.1 Crear cuenta
+1. Entra a 👉 https://supabase.com/dashboard/sign-up
+2. Regístrate con tu correo o con GitHub (lo que prefieras).
+3. Confirma el correo si te pide.
+
+### 2.2 Crear el proyecto
+1. Dale clic al botón verde **"New project"**.
+2. Llena el formulario así:
+   - **Name**: `finanzas-tiempo` (o el nombre que quieras)
+   - **Database Password**: inventa una contraseña segura y **guárdala** en algún lado (no la vas a usar mucho pero por si acaso).
+   - **Region**: elige la más cercana — `South America (São Paulo)` es buena para Colombia.
+   - **Plan**: deja el gratis.
+3. Dale clic a **"Create new project"**. Va a tardar 1-2 minutos en crearse. Espera a que termine.
+
+### 2.3 Copiar las llaves del proyecto
+Cuando ya esté listo el proyecto:
+1. En el menú de la izquierda, busca el ícono de engranaje **⚙️ Project Settings** (abajo).
+2. Adentro, dale clic a **"API"** o **"API Keys"**.
+3. Vas a ver dos cosas que necesitas. **Cópialas a un bloc de notas temporal**:
+   - **Project URL** — algo como `https://abcdefghij.supabase.co`
+   - **anon public** key (es una llave larga que empieza con `eyJ...`)
+4. **NO COPIES** la `service_role` key. Esa es secreta y no la vas a usar.
+
+> ⚠️ Guarda estas dos cosas en un bloc de notas. Las vas a necesitar en el Paso 4.
+
+### 2.4 Instalar la base de datos (las tablas)
+Ahora vas a crear las tablas donde se guardan tus gastos, tareas, etc.
+
+1. En el menú de la izquierda de Supabase, busca **"SQL Editor"** (ícono `</>`).
+2. Dale clic a **"+ New query"**.
+3. Abre el archivo `supabase/schema.sql` que está en la carpeta del proyecto que descargaste. Ábrelo con cualquier editor de texto (Bloc de notas, TextEdit, lo que sea).
+4. **Selecciona todo** el contenido del archivo (`Ctrl+A` o `Cmd+A`) y **cópialo** (`Ctrl+C` o `Cmd+C`).
+5. Vuelve al SQL Editor de Supabase y **pégalo** ahí.
+6. Dale clic al botón verde **"Run"** (o `Ctrl+Enter`).
+7. Espera unos segundos. Si todo sale bien aparecerá `Success. No rows returned`. ✅
+
+### 2.5 (Opcional pero recomendado) Quitar la confirmación de email
+Para que cuando te registres no te toque ir al email a confirmar:
+1. En el menú izquierdo: **Authentication** → **Sign In / Providers** → **Email**.
+2. Hay una opción **"Confirm email"**. **Apágala** (toggle off).
+3. Guarda los cambios.
+
+---
+
+## PASO 3 — Crear la llave de Google Gemini (la IA)
+
+Gemini es la IA que va a conversar contigo. Google da una cuota gratis muy generosa (1,500 mensajes por día) que sobra para uso personal.
+
+1. Entra a 👉 https://aistudio.google.com/apikey
+2. Inicia sesión con tu cuenta de Google.
+3. Acepta los términos si te aparecen.
+4. Dale clic al botón **"+ Create API key"**.
+5. Si te pide elegir un proyecto, elige **"Create API key in new project"**.
+6. Te va a mostrar una llave larga (empieza con `AIza...`). **Cópiala y guárdala** en el mismo bloc de notas donde tienes las llaves de Supabase.
+
+> ⚠️ Esta llave es como una contraseña. **No la compartas con nadie ni la subas a GitHub.**
+
+---
+
+## PASO 4 — Probar la app en tu portátil
+
+### 4.1 Abrir la carpeta del proyecto
+1. Descomprime el archivo `.zip` que recibiste si aún no lo has hecho.
+2. Abre la **Terminal** (cmd, PowerShell o Terminal según tu sistema).
+3. Entra a la carpeta del proyecto. Ejemplo:
+   ```
+   cd Descargas/finanzas-tiempo
+   ```
+   (Cambia `Descargas/finanzas-tiempo` por la ruta donde lo descomprimiste).
+
+### 4.2 Configurar las llaves
+1. Dentro de la carpeta del proyecto verás un archivo llamado `.env.local.example`.
+2. **Hazle una copia** y ponle de nombre `.env.local` (sin el `.example`).
+   - **Windows**: clic derecho → Copiar → clic derecho → Pegar → renombra a `.env.local`.
+   - **Mac/Linux**: en la terminal, dentro de la carpeta:
+     ```
+     cp .env.local.example .env.local
+     ```
+3. Abre `.env.local` con un editor de texto.
+4. Pega los valores que guardaste en los pasos anteriores. Debe quedar así (con tus valores reales):
+
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://abcdefghij.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGci...muyLargo
+   GEMINI_API_KEY=AIzaSy...
+   GEMINI_MODEL=gemini-2.5-flash
+   NEXT_PUBLIC_APP_URL=http://localhost:3000
+   ```
+5. Guarda el archivo.
+
+> ⚠️ Importante: **NO** pongas comillas alrededor de los valores, **NO** dejes espacios al lado del `=`, y **NO** modifiques la línea `GEMINI_MODEL`.
+
+### 4.3 Instalar las dependencias
+En la terminal, dentro de la carpeta del proyecto, escribe:
+```
+npm install
+```
+Esto descarga todo lo que la app necesita. Tarda 2-3 minutos. Verás muchas líneas pasar — eso es normal.
+
+### 4.4 Correr la app
+```
+npm run dev
+```
+Cuando veas algo como `✓ Ready in 2.1s — Local: http://localhost:3000`, ya está corriendo.
+
+### 4.5 Abrirla en el navegador
+1. Abre Chrome (o el navegador que prefieras).
+2. Ve a 👉 **http://localhost:3000**
+3. Verás la pantalla de bienvenida.
+4. Dale clic a **"Crear cuenta gratis"**.
+5. Regístrate con tu correo y una contraseña.
+6. Si todo funciona, te llevará al **Dashboard**. 🎉
+7. Ve a **Chat** y prueba escribir:
+   - `gasté 25 mil en almuerzo`
+   - Nova debería responder confirmando que registró el gasto.
+
+> Si todo funcionó, **felicitaciones**. Ya tienes la app funcionando local. Ahora vamos a subirla a internet para que la puedas usar también en el celular.
+
+Para apagar la app: en la terminal donde corre, presiona `Ctrl + C`.
+
+---
+
+## PASO 5 — Subirla a internet (Vercel)
+
+Vercel es donde va a vivir tu app en internet. Plan gratis y deploy en 1 click.
+
+### 5.1 Crear cuenta en GitHub (si no tienes)
+GitHub guarda el código de la app. Si ya tienes cuenta, sáltate este paso.
+1. Entra a 👉 https://github.com/signup
+2. Crea cuenta con tu correo.
+
+### 5.2 Subir el código a GitHub
+1. Entra a 👉 https://github.com/new
+2. Llena así:
+   - **Repository name**: `finanzas-tiempo`
+   - **Privacy**: marca **Private** ⚠️ (importante, así nadie ve tu código).
+   - **No** marques las casillas de "Add README", ".gitignore" ni "license".
+3. Dale a **"Create repository"**.
+4. GitHub te muestra una página con instrucciones. **Quédate en esa página**, vamos a usar las instrucciones de la sección **"…or push an existing repository from the command line"**.
+
+5. Vuelve a tu terminal (en la carpeta del proyecto). Si aún corre la app, apágala con `Ctrl+C`.
+6. Escribe (uno por uno, dándole Enter después de cada uno):
+   ```
+   git init
+   git add .
+   git commit -m "primera version"
+   git branch -M main
+   ```
+   Si te pide configurar un nombre/email de git la primera vez:
+   ```
+   git config --global user.email "tu@email.com"
+   git config --global user.name "Tu Nombre"
+   ```
+   Y vuelve a hacer `git commit -m "primera version"`.
+
+7. Ahora copia los comandos `git remote add origin ...` y `git push -u origin main` que te muestra GitHub en su página y pégalos en la terminal. Te va a pedir que inicies sesión en GitHub — sigue las instrucciones.
+
+8. Cuando termine, refresca la página de GitHub y deberías ver tu código ahí.
+
+> ⚠️ **Verifica**: Asegúrate de que el archivo `.env.local` **NO** está en GitHub. La carpeta `.gitignore` ya lo excluye, pero confirma — si lo ves en GitHub, tus llaves quedaron expuestas.
+
+### 5.3 Conectar Vercel
+1. Entra a 👉 https://vercel.com/signup
+2. Regístrate con **GitHub** (es lo más fácil — un click).
+3. Una vez dentro, dale clic a **"Add New..."** → **"Project"**.
+4. En la lista te aparece el repositorio `finanzas-tiempo` que acabas de crear. Dale **"Import"**.
+5. Vercel detecta solito que es un proyecto Next.js. **NO cambies nada** del Framework Preset.
+6. Antes de darle deploy, abre la sección **"Environment Variables"** y agrega las cinco variables (las mismas que están en tu `.env.local`):
+
+   | Name | Value |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | tu URL de Supabase |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | tu anon key |
+   | `GEMINI_API_KEY` | tu llave de Gemini |
+   | `GEMINI_MODEL` | `gemini-2.5-flash` |
+   | `NEXT_PUBLIC_APP_URL` | (déjala vacía por ahora — la actualizamos al final) |
+
+7. Dale **"Deploy"**.
+8. Espera 2-3 minutos. Cuando termine, te muestra una URL como `finanzas-tiempo-xxx.vercel.app`. **¡Esa es tu app!** ✨
+
+### 5.4 Actualizar la URL final
+1. Copia la URL de tu app (la de Vercel).
+2. En Vercel, ve a tu proyecto → **Settings** → **Environment Variables**.
+3. Busca `NEXT_PUBLIC_APP_URL` y editala con tu URL real (ej: `https://finanzas-tiempo-xxx.vercel.app`).
+4. Ve a la pestaña **Deployments**, busca el último, dale a los tres puntitos `⋯` → **Redeploy**.
+
+### 5.5 Configurar Supabase para aceptar tu URL de Vercel
+Para que el login funcione bien desde Vercel:
+1. Ve a Supabase → **Authentication** → **URL Configuration**.
+2. En **Site URL**, pon tu URL de Vercel (ej: `https://finanzas-tiempo-xxx.vercel.app`).
+3. En **Redirect URLs**, agrega también esa misma URL.
+4. Guarda los cambios.
+
+---
+
+## PASO 6 — Instalar la app en tu celular y portátil
+
+### En el celular (Android)
+1. Abre **Chrome** en tu celular.
+2. Ve a la URL de tu app de Vercel.
+3. Inicia sesión con tu cuenta.
+4. Dale al menú de Chrome (los tres puntitos) → **"Agregar a la pantalla de inicio"** o **"Instalar app"**.
+5. Confirma. Listo, ya tienes el ícono en tu home como una app real.
+
+### En el celular (iPhone / iOS)
+1. Abre **Safari** (debe ser Safari, no Chrome — iOS solo permite instalar PWAs desde Safari).
+2. Ve a la URL de tu app.
+3. Inicia sesión.
+4. Dale al botón de **Compartir** (el cuadrado con la flecha hacia arriba, abajo en el centro).
+5. Baja en el menú y dale a **"Añadir a pantalla de inicio"**.
+6. Listo, ya tienes el ícono.
+
+### En el portátil (Chrome o Edge)
+1. Abre tu app en Chrome o Edge.
+2. En la barra de direcciones, a la derecha, te aparece un ícono pequeño de instalación (un computador con una flecha hacia abajo).
+3. Dale clic → **"Instalar"**.
+4. Ahora la app abre en su propia ventana, sin barras del navegador.
+
+---
+
+## Cómo usar Nova (la IA)
+
+Solo háblale natural. Algunos ejemplos:
+
+**Para registrar gastos:**
+- "gasté 25 mil en almuerzo"
+- "pagué 80 mil de gasolina"
+- "compré mercado por 350 mil"
+- "ayer pagué 50 mil de internet"
+
+**Para registrar ingresos:**
+- "me pagaron el salario, 3 millones quinientos"
+- "recibí 500 mil de un freelance"
+
+**Para preguntar:**
+- "¿cómo voy este mes?"
+- "¿cuánto he gastado en comida?"
+- "¿qué tengo hoy?"
+- "¿cuáles son mis pendientes?"
+
+**Para crear tareas/eventos:**
+- "mañana a las 3pm tengo reunión con el equipo"
+- "recuérdame llamar al doctor el viernes"
+- "el sábado de 9 a 12 voy a estudiar inglés"
+
+**Para crear metas:**
+- "quiero ahorrar 5 millones para diciembre"
+- "mi meta es juntar 2 millones para el viaje"
+
+---
+
+## Solución de problemas comunes
+
+### "npm: comando no encontrado" o `node` no funciona
+No instalaste Node.js bien o no reiniciaste el computador. Vuelve al Paso 1.
+
+### "Error: Cannot find module ..."
+Olvidaste correr `npm install`. Hazlo dentro de la carpeta del proyecto.
+
+### Al darle clic a "Crear cuenta", no pasa nada
+Revisa el archivo `.env.local`:
+- Que las llaves estén bien copiadas, sin espacios.
+- Que el URL de Supabase termine en `.supabase.co` (sin barra `/` al final).
+- Reinicia la app: `Ctrl+C` en la terminal y `npm run dev` de nuevo.
+
+### El chat con Nova no responde / da error
+- Revisa que `GEMINI_API_KEY` esté bien copiada.
+- Revisa que `GEMINI_MODEL=gemini-2.5-flash` esté tal cual.
+- Si superaste 1,500 mensajes en un día, espera al día siguiente o cambia a `gemini-2.5-flash-lite` (también gratis, con cuota mayor).
+
+### En Vercel sale error al hacer deploy
+- Asegúrate de que las 5 variables de entorno estén en Vercel (Settings → Environment Variables).
+- Después de agregarlas, haz **Redeploy**.
+
+### "Supabase: relation does not exist"
+No corriste el SQL del Paso 2.4. Vuelve al SQL Editor y pégalo de nuevo.
+
+### El ícono de "Instalar" no aparece en Chrome desktop
+- Asegúrate de estar en HTTPS (la URL de Vercel ya lo es).
+- En Chrome: menú `⋯` → si la opción "Instalar Finanzas y Tiempo..." aparece ahí, úsala.
+
+### Cambié algo en el código, ¿cómo lo subo?
+En la terminal:
+```
+git add .
+git commit -m "lo que cambié"
+git push
+```
+Vercel detecta el cambio y hace redeploy automático en 1-2 minutos.
+
+---
+
+## Costos
+
+Todo es **gratis** para uso personal:
+
+| Servicio | Plan gratis incluye | Cuándo te pasarías |
+|---|---|---|
+| Vercel | 100 GB de tráfico/mes | Casi imposible para una sola persona |
+| Supabase | 500 MB de base de datos, 50,000 usuarios al mes | Imposible para uso personal |
+| Gemini | 1,500 mensajes/día | Si chateas más de 60 veces por hora todo el día |
+
+Para uso personal real, **vas a estar muy debajo de los límites**. La app no te va a cobrar nada.
+
+---
+
+## Privacidad
+
+- Tus datos viven solo en **tu** cuenta de Supabase. Nadie más puede verlos.
+- Las reglas de seguridad (Row Level Security) están configuradas para que cada usuario solo vea sus propios datos.
+- La IA (Gemini) procesa los mensajes en el momento y no los guarda.
+- **El plan gratis de Gemini puede usar tus mensajes para mejorar el modelo.** Si te importa, considera activar el plan pago (que es muy barato) o usa Gemini con menos detalles personales.
+
+---
+
+## ¿Algo no funciona?
+
+Revisa las secciones "Solución de problemas" arriba. Si sigues atascado, copia el error exacto que ves y búscalo en Google — la mayoría de problemas con Next.js / Supabase tienen soluciones bien documentadas.
+
+¡Disfruta tu nueva app! 🚀
+</file>
+
+<file path="src/app/(app)/chat/page.tsx">
+import { ChatInterface } from "@/components/chat/ChatInterface";
+import { createClient } from "@/lib/supabase/server";
+
+export default async function ChatPage() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: history } = await supabase
+    .from("chat_messages")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(40);
+
+  return (
+    <div className="-my-6 md:-my-10 -mx-4 md:-mx-8 h-[calc(100vh-3.5rem-4rem)] md:h-[calc(100vh-2.5rem)]">
+      <ChatInterface initialMessages={history || []} />
+    </div>
+  );
+}
+</file>
+
+<file path="src/app/(app)/configuracion/page.tsx">
+import { createClient } from "@/lib/supabase/server";
+import { SettingsForm } from "@/components/SettingsForm";
+
+export default async function ConfiguracionPage() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  const { data: categories } = await supabase
+    .from("categories")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("type")
+    .order("name");
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-semibold">Configuración</h1>
+        <p className="text-sm text-fg-muted mt-1">Personaliza tu experiencia</p>
+      </div>
+
+      <SettingsForm
+        profile={profile}
+        categories={categories || []}
+        userEmail={user.email || ""}
+      />
+    </div>
+  );
+}
+</file>
+
+<file path="src/app/(app)/dashboard/page.tsx">
+import { createClient } from "@/lib/supabase/server";
+import { formatMoney, getMonthRange, getDayRange } from "@/lib/utils";
+import Link from "next/link";
+import {
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  Target,
+  ArrowRight,
+  MessageSquare,
+  Plus,
+} from "lucide-react";
+import type { Transaction, Task, Event, Goal } from "@/types";
+
+export default async function DashboardPage() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("currency, full_name")
+    .eq("id", user.id)
+    .single();
+
+  const currency = profile?.currency || "COP";
+  const { start: monthStart, end: monthEnd } = getMonthRange();
+  const { start: dayStart, end: dayEnd } = getDayRange();
+
+  // Transacciones del mes
+  const { data: monthTxs } = await supabase
+    .from("transactions")
+    .select("*, category:categories(name, icon, color)")
+    .eq("user_id", user.id)
+    .gte("date", monthStart.toISOString())
+    .lte("date", monthEnd.toISOString())
+    .order("date", { ascending: false });
+
+  const transactions = (monthTxs as Transaction[]) || [];
+  const income = transactions.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
+  const expense = transactions.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
+  const balance = income - expense;
+
+  // Tareas pendientes hoy
+  const { data: todayTasks } = await supabase
+    .from("tasks")
+    .select("*")
+    .eq("user_id", user.id)
+    .neq("status", "completed")
+    .neq("status", "cancelled")
+    .order("due_date", { ascending: true })
+    .limit(5);
+
+  // Eventos de hoy
+  const { data: todayEvents } = await supabase
+    .from("events")
+    .select("*")
+    .eq("user_id", user.id)
+    .gte("start_time", dayStart.toISOString())
+    .lte("start_time", dayEnd.toISOString())
+    .order("start_time", { ascending: true });
+
+  // Metas activas
+  const { data: goals } = await supabase
+    .from("goals")
+    .select("*")
+    .eq("user_id", user.id)
+    .eq("is_completed", false)
+    .order("deadline", { ascending: true })
+    .limit(3);
+
+  const greeting = getGreeting();
+  const firstName = profile?.full_name?.split(" ")[0] || "tú";
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      {/* Header */}
+      <div className="flex items-end justify-between">
+        <div>
+          <p className="text-sm text-fg-muted">{greeting}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold mt-0.5">Hola, {firstName}</h1>
+        </div>
+        <Link href="/chat" className="btn-primary">
+          <MessageSquare className="w-4 h-4" />
+          <span className="hidden sm:inline">Hablar con Nova</span>
+        </Link>
+      </div>
+
+      {/* Cards de finanzas */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <StatCard
+          label="Balance del mes"
+          value={formatMoney(balance, currency)}
+          icon={<Wallet className="w-4 h-4" />}
+          tone={balance >= 0 ? "success" : "danger"}
+        />
+        <StatCard
+          label="Ingresos"
+          value={formatMoney(income, currency)}
+          icon={<TrendingUp className="w-4 h-4" />}
+          tone="success"
+        />
+        <StatCard
+          label="Gastos"
+          value={formatMoney(expense, currency)}
+          icon={<TrendingDown className="w-4 h-4" />}
+          tone="warning"
+        />
+      </div>
+
+      {/* Grid de info */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Hoy */}
+        <section className="card p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-semibold">Hoy</h2>
+            <Link href="/tiempo" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+              Ver todo <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          {(!todayEvents || todayEvents.length === 0) && (!todayTasks || todayTasks.length === 0) ? (
+            <EmptyState
+              text="Sin pendientes hoy"
+              hint="Háblale a Nova para crear tu primer evento o tarea"
+            />
+          ) : (
+            <div className="space-y-2">
+              {(todayEvents as Event[])?.slice(0, 3).map((ev) => (
+                <EventRow key={ev.id} event={ev} />
+              ))}
+              {(todayTasks as Task[])?.slice(0, 4).map((task) => (
+                <TaskRow key={task.id} task={task} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Metas */}
+        <section className="card p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-semibold">Metas activas</h2>
+            <Link href="/metas" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+              Ver todas <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          {!goals || goals.length === 0 ? (
+            <EmptyState
+              text="Aún sin metas"
+              hint="Define tu primera meta financiera"
+            />
+          ) : (
+            <div className="space-y-3">
+              {(goals as Goal[]).map((g) => (
+                <GoalRow key={g.id} goal={g} currency={currency} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Movimientos recientes */}
+      <section className="card p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-semibold">Movimientos recientes</h2>
+          <Link href="/finanzas" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+            Ver todos <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        {transactions.length === 0 ? (
+          <EmptyState
+            text="Sin movimientos este mes"
+            hint='Dile a Nova: "gasté 20 mil en almuerzo"'
+          />
+        ) : (
+          <div className="divide-y divide-border">
+            {transactions.slice(0, 6).map((t) => (
+              <TransactionRow key={t.id} tx={t} currency={currency} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Floating CTA mobile */}
+      <Link
+        href="/chat"
+        className="md:hidden fixed bottom-20 right-4 w-14 h-14 rounded-full bg-accent shadow-lg shadow-accent/30 flex items-center justify-center text-white z-30"
+      >
+        <Plus className="w-6 h-6" />
+      </Link>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: string;
+  icon: React.ReactNode;
+  tone: "success" | "warning" | "danger";
+}) {
+  const colorMap = {
+    success: "text-success",
+    warning: "text-warning",
+    danger: "text-danger",
+  };
+  return (
+    <div className="card p-5">
+      <div className="flex items-center gap-2 text-fg-muted text-sm mb-2">
+        <span className={colorMap[tone]}>{icon}</span>
+        {label}
+      </div>
+      <p className="text-2xl font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function EmptyState({ text, hint }: { text: string; hint: string }) {
+  return (
+    <div className="text-center py-6">
+      <p className="text-sm text-fg-muted">{text}</p>
+      <p className="text-xs text-fg-subtle mt-1">{hint}</p>
+    </div>
+  );
+}
+
+function EventRow({ event }: { event: Event }) {
+  const time = new Date(event.start_time).toLocaleTimeString("es-CO", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return (
+    <div className="flex items-center gap-3 py-2">
+      <div
+        className="w-1 h-8 rounded-full"
+        style={{ backgroundColor: event.color || "#7c5cff" }}
+      />
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium truncate">{event.title}</p>
+        <p className="text-xs text-fg-subtle">{time}</p>
+      </div>
+    </div>
+  );
+}
+
+function TaskRow({ task }: { task: Task }) {
+  const priorityColor = {
+    low: "text-fg-subtle",
+    medium: "text-accent",
+    high: "text-warning",
+    urgent: "text-danger",
+  }[task.priority];
+
+  return (
+    <div className="flex items-center gap-3 py-2">
+      <div className={`w-1.5 h-1.5 rounded-full ${priorityColor.replace("text-", "bg-")}`} />
+      <p className="text-sm flex-1 truncate">{task.title}</p>
+      {task.due_date && (
+        <p className="text-xs text-fg-subtle">
+          {new Date(task.due_date).toLocaleDateString("es-CO", {
+            day: "2-digit",
+            month: "short",
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function GoalRow({ goal, currency }: { goal: Goal; currency: string }) {
+  const progress = goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0;
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-sm font-medium flex items-center gap-2">
+          <span>{goal.icon}</span>
+          {goal.name}
+        </span>
+        <span className="text-xs text-fg-muted tabular-nums">
+          {Math.round(progress)}%
+        </span>
+      </div>
+      <div className="h-1.5 bg-bg-subtle rounded-full overflow-hidden">
+        <div
+          className="h-full transition-all"
+          style={{
+            width: `${Math.min(progress, 100)}%`,
+            backgroundColor: goal.color || "#3ecf8e",
+          }}
+        />
+      </div>
+      <div className="flex items-center justify-between mt-1">
+        <p className="text-xs text-fg-subtle tabular-nums">
+          {formatMoney(goal.current_amount, currency)} / {formatMoney(goal.target_amount, currency)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function TransactionRow({ tx, currency }: { tx: Transaction; currency: string }) {
+  const isExpense = tx.type === "expense";
+  const cat = (tx as Transaction & { category?: { name: string; icon: string; color: string } }).category;
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <div
+        className="w-9 h-9 rounded-md flex items-center justify-center text-base"
+        style={{ backgroundColor: (cat?.color || "#7c5cff") + "20" }}
+      >
+        {cat?.icon || "💰"}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium truncate">{tx.description || cat?.name || "Sin descripción"}</p>
+        <p className="text-xs text-fg-subtle">
+          {cat?.name} · {new Date(tx.date).toLocaleDateString("es-CO", { day: "2-digit", month: "short" })}
+        </p>
+      </div>
+      <p className={`text-sm font-medium tabular-nums ${isExpense ? "text-danger" : "text-success"}`}>
+        {isExpense ? "-" : "+"}
+        {formatMoney(Number(tx.amount), currency)}
+      </p>
+    </div>
+  );
+}
+
+function getGreeting(): string {
+  const h = new Date().getHours();
+  if (h < 6) return "Buenas noches";
+  if (h < 12) return "Buenos días";
+  if (h < 19) return "Buenas tardes";
+  return "Buenas noches";
+}
+</file>
+
+<file path="src/app/(app)/finanzas/page.tsx">
+import { createClient } from "@/lib/supabase/server";
+import { formatMoney, formatDate, getMonthRange } from "@/lib/utils";
+import { TransactionForm } from "@/components/finanzas/TransactionForm";
+import { TrendingUp, TrendingDown, Wallet } from "lucide-react";
+import type { Transaction } from "@/types";
+
+export default async function FinanzasPage() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("currency")
+    .eq("id", user.id)
+    .single();
+
+  const currency = profile?.currency || "COP";
+  const { start, end } = getMonthRange();
+
+  const { data: txs } = await supabase
+    .from("transactions")
+    .select("*, category:categories(name, icon, color)")
+    .eq("user_id", user.id)
+    .gte("date", start.toISOString())
+    .lte("date", end.toISOString())
+    .order("date", { ascending: false });
+
+  const { data: categories } = await supabase
+    .from("categories")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("type")
+    .order("name");
+
+  const transactions = (txs as Transaction[]) || [];
+  const income = transactions.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
+  const expense = transactions.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-end justify-between">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-semibold">Finanzas</h1>
+          <p className="text-sm text-fg-muted mt-1">
+            {start.toLocaleDateString("es-CO", { month: "long", year: "numeric" })}
+          </p>
+        </div>
+        <TransactionForm categories={categories || []} />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Stat label="Balance" value={formatMoney(income - expense, currency)} icon={<Wallet className="w-4 h-4" />} tone={income - expense >= 0 ? "success" : "danger"} />
+        <Stat label="Ingresos" value={formatMoney(income, currency)} icon={<TrendingUp className="w-4 h-4" />} tone="success" />
+        <Stat label="Gastos" value={formatMoney(expense, currency)} icon={<TrendingDown className="w-4 h-4" />} tone="warning" />
+      </div>
+
+      <section className="card">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+          <h2 className="font-semibold">Movimientos del mes</h2>
+          <span className="text-sm text-fg-muted">{transactions.length}</span>
+        </div>
+
+        {transactions.length === 0 ? (
+          <div className="p-10 text-center">
+            <p className="text-sm text-fg-muted">Sin movimientos este mes</p>
+            <p className="text-xs text-fg-subtle mt-1">Háblale a Nova o usa el botón de arriba</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {transactions.map((tx) => {
+              const cat = (tx as Transaction & { category?: { name: string; icon: string; color: string } }).category;
+              const isExpense = tx.type === "expense";
+              return (
+                <div key={tx.id} className="px-5 py-3 flex items-center gap-3 hover:bg-bg-hover transition-colors">
+                  <div
+                    className="w-10 h-10 rounded-md flex items-center justify-center text-lg"
+                    style={{ backgroundColor: (cat?.color || "#7c5cff") + "20" }}
+                  >
+                    {cat?.icon || "💰"}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{tx.description || cat?.name || "Sin descripción"}</p>
+                    <p className="text-xs text-fg-subtle">
+                      {cat?.name} · {formatDate(tx.date)}
+                      {tx.source === "chat" && <span className="ml-1 text-accent">· vía chat</span>}
+                    </p>
+                  </div>
+                  <p className={`text-sm font-medium tabular-nums ${isExpense ? "text-danger" : "text-success"}`}>
+                    {isExpense ? "-" : "+"}
+                    {formatMoney(Number(tx.amount), currency)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Stat({ label, value, icon, tone }: { label: string; value: string; icon: React.ReactNode; tone: string }) {
+  const colors: Record<string, string> = {
+    success: "text-success",
+    warning: "text-warning",
+    danger: "text-danger",
+  };
+  return (
+    <div className="card p-5">
+      <div className="flex items-center gap-2 text-fg-muted text-sm mb-2">
+        <span className={colors[tone]}>{icon}</span>
+        {label}
+      </div>
+      <p className="text-2xl font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+</file>
+
+<file path="src/app/(app)/layout.tsx">
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { AppNav } from "@/components/AppNav";
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  return (
+    <div className="min-h-screen bg-bg">
+      <AppNav user={{ email: user.email, name: profile?.full_name || null }} />
+      <main className="md:pl-60 pb-20 md:pb-0 safe-bottom">
+        <div className="max-w-5xl mx-auto px-4 md:px-8 py-6 md:py-10">{children}</div>
+      </main>
+    </div>
+  );
+}
+</file>
+
+<file path="src/app/(app)/metas/page.tsx">
+import { createClient } from "@/lib/supabase/server";
+import { GoalsManager } from "@/components/GoalsManager";
+import type { Goal } from "@/types";
+
+export default async function MetasPage() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("currency")
+    .eq("id", user.id)
+    .single();
+
+  const { data: goals } = await supabase
+    .from("goals")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("is_completed", { ascending: true })
+    .order("deadline", { ascending: true });
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-semibold">Metas</h1>
+        <p className="text-sm text-fg-muted mt-1">Tus objetivos financieros</p>
+      </div>
+
+      <GoalsManager
+        initialGoals={(goals as Goal[]) || []}
+        currency={profile?.currency || "COP"}
+      />
+    </div>
+  );
+}
+</file>
+
+<file path="src/app/(app)/reportes/page.tsx">
+import { createClient } from "@/lib/supabase/server";
+import { ReportsView } from "@/components/ReportsView";
+import { getMonthRange } from "@/lib/utils";
+import type { Transaction } from "@/types";
+
+export default async function ReportesPage() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("currency")
+    .eq("id", user.id)
+    .single();
+
+  // Últimos 6 meses
+  const now = new Date();
+  const sixMonthsAgo = new Date(now);
+  sixMonthsAgo.setMonth(now.getMonth() - 5);
+  sixMonthsAgo.setDate(1);
+  sixMonthsAgo.setHours(0, 0, 0, 0);
+
+  const { data: txs } = await supabase
+    .from("transactions")
+    .select("*, category:categories(name, icon, color)")
+    .eq("user_id", user.id)
+    .gte("date", sixMonthsAgo.toISOString())
+    .order("date", { ascending: true });
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-semibold">Reportes</h1>
+        <p className="text-sm text-fg-muted mt-1">Análisis de tus finanzas</p>
+      </div>
+
+      <ReportsView
+        transactions={(txs as Transaction[]) || []}
+        currency={profile?.currency || "COP"}
+      />
+    </div>
+  );
+}
+</file>
+
+<file path="src/app/(app)/tiempo/page.tsx">
+import { createClient } from "@/lib/supabase/server";
+import { TimeManager } from "@/components/tiempo/TimeManager";
+import type { Task, Event } from "@/types";
+
+export default async function TiempoPage() {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: tasks } = await supabase
+    .from("tasks")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("status", { ascending: true })
+    .order("due_date", { ascending: true })
+    .limit(100);
+
+  const now = new Date();
+  const weekFromNow = new Date(now);
+  weekFromNow.setDate(now.getDate() + 14);
+
+  const { data: events } = await supabase
+    .from("events")
+    .select("*")
+    .eq("user_id", user.id)
+    .gte("start_time", now.toISOString())
+    .lte("start_time", weekFromNow.toISOString())
+    .order("start_time", { ascending: true });
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-semibold">Tiempo</h1>
+        <p className="text-sm text-fg-muted mt-1">Tareas y eventos próximos</p>
+      </div>
+
+      <TimeManager
+        initialTasks={(tasks as Task[]) || []}
+        initialEvents={(events as Event[]) || []}
+      />
+    </div>
+  );
+}
+</file>
+
+<file path="src/app/(auth)/login/page.tsx">
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { Sparkles, Loader2 } from "lucide-react";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const supabase = createClient();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      setError(error.message);
+      setLoading(false);
+      return;
+    }
+    router.push("/dashboard");
+    router.refresh();
+  };
+
+  return (
+    <main className="min-h-screen flex items-center justify-center px-6 bg-bg">
+      <div className="w-full max-w-sm">
+        <Link href="/" className="flex items-center gap-2 justify-center mb-8">
+          <div className="w-9 h-9 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
+            <Sparkles className="w-5 h-5 text-white" />
+          </div>
+          <span className="font-semibold text-lg">Finanzas y Tiempo</span>
+        </Link>
+
+        <div className="card p-6">
+          <h1 className="text-xl font-semibold mb-1">Bienvenido de vuelta</h1>
+          <p className="text-sm text-fg-muted mb-6">Entra a tu cuenta</p>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="label" htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input"
+                placeholder="tu@email.com"
+                autoComplete="email"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="password">Contraseña</label>
+              <input
+                id="password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input"
+                placeholder="••••••••"
+                autoComplete="current-password"
+              />
+            </div>
+
+            {error && (
+              <p className="text-sm text-danger bg-danger/10 border border-danger/20 rounded-md px-3 py-2">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Entrar"}
+            </button>
+          </form>
+
+          <p className="text-sm text-fg-muted text-center mt-6">
+            ¿No tienes cuenta?{" "}
+            <Link href="/signup" className="text-accent hover:underline">
+              Crear una
+            </Link>
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}
+</file>
+
+<file path="src/app/(auth)/signup/page.tsx">
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { Sparkles, Loader2 } from "lucide-react";
+
+export default function SignupPage() {
+  const router = useRouter();
+  const supabase = createClient();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: name } },
+    });
+
+    if (error) {
+      setError(error.message);
+      setLoading(false);
+      return;
+    }
+
+    // Si la sesión está activa de inmediato (sin confirmación de email)
+    if (data.session) {
+      router.push("/dashboard");
+      router.refresh();
+      return;
+    }
+
+    // Si requiere confirmación por email
+    setSuccess(true);
+    setLoading(false);
+  };
+
+  if (success) {
+    return (
+      <main className="min-h-screen flex items-center justify-center px-6">
+        <div className="card p-8 max-w-sm text-center">
+          <div className="w-12 h-12 rounded-full bg-success/10 text-success flex items-center justify-center mx-auto mb-4">
+            ✓
+          </div>
+          <h2 className="text-lg font-semibold mb-2">Revisa tu email</h2>
+          <p className="text-sm text-fg-muted mb-6">
+            Te enviamos un enlace para confirmar tu cuenta.
+          </p>
+          <Link href="/login" className="btn-secondary w-full">
+            Volver a entrar
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen flex items-center justify-center px-6 bg-bg">
+      <div className="w-full max-w-sm">
+        <Link href="/" className="flex items-center gap-2 justify-center mb-8">
+          <div className="w-9 h-9 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
+            <Sparkles className="w-5 h-5 text-white" />
+          </div>
+          <span className="font-semibold text-lg">Finanzas y Tiempo</span>
+        </Link>
+
+        <div className="card p-6">
+          <h1 className="text-xl font-semibold mb-1">Crea tu cuenta</h1>
+          <p className="text-sm text-fg-muted mb-6">Personal y privada</p>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="label" htmlFor="name">Nombre</label>
+              <input
+                id="name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="input"
+                placeholder="Tu nombre"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input"
+                placeholder="tu@email.com"
+                autoComplete="email"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="password">Contraseña</label>
+              <input
+                id="password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input"
+                placeholder="Mínimo 6 caracteres"
+                autoComplete="new-password"
+              />
+            </div>
+
+            {error && (
+              <p className="text-sm text-danger bg-danger/10 border border-danger/20 rounded-md px-3 py-2">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Crear cuenta"}
+            </button>
+          </form>
+
+          <p className="text-sm text-fg-muted text-center mt-6">
+            ¿Ya tienes cuenta?{" "}
+            <Link href="/login" className="text-accent hover:underline">
+              Entrar
+            </Link>
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}
+</file>
+
+<file path="src/app/api/chat/route.ts">
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { getModel } from "@/lib/gemini/client";
+import { getMonthRange, getDayRange } from "@/lib/utils";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+interface ChatRequest {
+  message: string;
+  history: { role: "user" | "assistant"; content: string }[];
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { message, history }: ChatRequest = await req.json();
+    if (!message?.trim()) {
+      return NextResponse.json({ error: "Mensaje vacío" }, { status: 400 });
+    }
+
+    // Guardar mensaje del usuario
+    await supabase.from("chat_messages").insert({
+      user_id: user.id,
+      role: "user",
+      content: message,
+    });
+
+    // Cargar contexto del usuario para la IA
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("currency, full_name, timezone")
+      .eq("id", user.id)
+      .single();
+
+    const { data: categories } = await supabase
+      .from("categories")
+      .select("id, name, type")
+      .eq("user_id", user.id);
+
+    const now = new Date();
+    const contextNote = `\n\n[CONTEXTO DEL USUARIO]
+Fecha y hora actual: ${now.toISOString()}
+Moneda: ${profile?.currency || "COP"}
+Nombre: ${profile?.full_name || "usuario"}
+Categorías disponibles: ${(categories || []).map((c) => `${c.name} (${c.type})`).join(", ")}`;
+
+    const model = getModel();
+    const chat = model.startChat({
+      history: history.map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content }],
+      })),
+    });
+
+    let result = await chat.sendMessage(message + contextNote);
+
+    // Loop para procesar function calls (hasta 5 vueltas)
+    for (let i = 0; i < 5; i++) {
+      const response = result.response;
+      const calls = response.functionCalls();
+      if (!calls || calls.length === 0) break;
+
+      const functionResponses = await Promise.all(
+        calls.map(async (call) => {
+          const fnResult = await executeFn(
+            call.name,
+            call.args as Record<string, unknown>,
+            user.id,
+            supabase
+          );
+          return {
+            functionResponse: {
+              name: call.name,
+              response: fnResult,
+            },
+          };
+        })
+      );
+
+      result = await chat.sendMessage(functionResponses);
+    }
+
+    const reply = result.response.text() || "Listo.";
+
+    // Guardar respuesta
+    await supabase.from("chat_messages").insert({
+      user_id: user.id,
+      role: "assistant",
+      content: reply,
+    });
+
+    return NextResponse.json({ reply });
+  } catch (err) {
+    console.error("Error en /api/chat:", err);
+    return NextResponse.json(
+      { error: "Error procesando el mensaje", reply: "Hubo un problema, ¿puedes intentar de nuevo?" },
+      { status: 500 }
+    );
+  }
+}
+
+// ============================================================
+// EJECUTORES DE LAS HERRAMIENTAS
+// ============================================================
+type SupabaseClient = ReturnType<typeof createClient>;
+
+async function executeFn(
+  name: string,
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SupabaseClient
+): Promise<Record<string, unknown>> {
+  try {
+    switch (name) {
+      case "registrar_gasto":
+        return await registrarTransaccion("expense", args, userId, supabase);
+      case "registrar_ingreso":
+        return await registrarTransaccion("income", args, userId, supabase);
+      case "crear_tarea":
+        return await crearTarea(args, userId, supabase);
+      case "crear_evento":
+        return await crearEvento(args, userId, supabase);
+      case "crear_meta":
+        return await crearMeta(args, userId, supabase);
+      case "consultar_finanzas":
+        return await consultarFinanzas(args, userId, supabase);
+      case "consultar_agenda":
+        return await consultarAgenda(args, userId, supabase);
+      default:
+        return { ok: false, error: `Función desconocida: ${name}` };
+    }
+  } catch (err) {
+    console.error(`Error ejecutando ${name}:`, err);
+    return { ok: false, error: (err as Error).message };
+  }
+}
+
+async function registrarTransaccion(
+  type: "expense" | "income",
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SupabaseClient
+) {
+  const amount = Number(args.amount);
+  const description = (args.description as string) || "";
+  const categoryName = (args.category as string) || (type === "expense" ? "Otros gastos" : "Otros ingresos");
+  const date = parseDate(args.date as string | undefined);
+
+  // Buscar la categoría por nombre y tipo
+  const { data: category } = await supabase
+    .from("categories")
+    .select("id, name")
+    .eq("user_id", userId)
+    .eq("type", type)
+    .ilike("name", categoryName)
+    .single();
+
+  let categoryId = category?.id;
+
+  // Si no existe, intenta encontrar "Otros gastos" / "Otros ingresos" como fallback
+  if (!categoryId) {
+    const fallbackName = type === "expense" ? "Otros gastos" : "Otros ingresos";
+    const { data: fb } = await supabase
+      .from("categories")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("type", type)
+      .eq("name", fallbackName)
+      .single();
+    categoryId = fb?.id;
+  }
+
+  const { data, error } = await supabase
+    .from("transactions")
+    .insert({
+      user_id: userId,
+      category_id: categoryId,
+      type,
+      amount,
+      description,
+      date: date.toISOString(),
+      source: "chat",
+    })
+    .select()
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, transaction_id: data.id, amount, category: category?.name || categoryName };
+}
+
+async function crearTarea(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SupabaseClient
+) {
+  const { data, error } = await supabase
+    .from("tasks")
+    .insert({
+      user_id: userId,
+      title: args.title,
+      description: args.description || null,
+      due_date: args.due_date ? parseDate(args.due_date as string).toISOString() : null,
+      priority: (args.priority as string) || "medium",
+      estimated_minutes: args.estimated_minutes || null,
+      source: "chat",
+    })
+    .select()
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, task_id: data.id, title: data.title };
+}
+
+async function crearEvento(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SupabaseClient
+) {
+  const start = parseDate(args.start_time as string);
+  const end = parseDate(args.end_time as string);
+
+  const { data, error } = await supabase
+    .from("events")
+    .insert({
+      user_id: userId,
+      title: args.title,
+      description: args.description || null,
+      start_time: start.toISOString(),
+      end_time: end.toISOString(),
+      type: (args.type as string) || "event",
+      location: args.location || null,
+      source: "chat",
+    })
+    .select()
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, event_id: data.id, title: data.title };
+}
+
+async function crearMeta(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SupabaseClient
+) {
+  const { data, error } = await supabase
+    .from("goals")
+    .insert({
+      user_id: userId,
+      name: args.name,
+      target_amount: Number(args.target_amount),
+      deadline: args.deadline || null,
+      description: args.description || null,
+    })
+    .select()
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, goal_id: data.id, name: data.name };
+}
+
+async function consultarFinanzas(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SupabaseClient
+) {
+  const period = (args.period as string) || "month";
+  const type = (args.type as string) || "all";
+
+  let start: Date, end: Date;
+  const now = new Date();
+
+  if (period === "today") ({ start, end } = getDayRange(now));
+  else if (period === "week") {
+    start = new Date(now);
+    start.setDate(now.getDate() - 7);
+    end = now;
+  } else if (period === "year") {
+    start = new Date(now.getFullYear(), 0, 1);
+    end = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
+  } else ({ start, end } = getMonthRange(now));
+
+  const { data: txs } = await supabase
+    .from("transactions")
+    .select("type, amount, description, date, category:categories(name)")
+    .eq("user_id", userId)
+    .gte("date", start.toISOString())
+    .lte("date", end.toISOString())
+    .order("date", { ascending: false });
+
+  const transactions = txs || [];
+  const incomes = transactions.filter((t) => t.type === "income");
+  const expenses = transactions.filter((t) => t.type === "expense");
+  const totalIncome = incomes.reduce((s, t) => s + Number(t.amount), 0);
+  const totalExpense = expenses.reduce((s, t) => s + Number(t.amount), 0);
+
+  // Por categoría
+  const byCategory: Record<string, number> = {};
+  for (const t of expenses) {
+    type CategoryRel = { name?: string } | { name?: string }[] | null | undefined;
+    const catRaw = (t as { category?: CategoryRel }).category;
+    const catName = Array.isArray(catRaw)
+      ? catRaw[0]?.name || "Sin categoría"
+      : catRaw?.name || "Sin categoría";
+    byCategory[catName] = (byCategory[catName] || 0) + Number(t.amount);
+  }
+
+  return {
+    ok: true,
+    period,
+    type,
+    total_income: totalIncome,
+    total_expense: totalExpense,
+    balance: totalIncome - totalExpense,
+    transaction_count: transactions.length,
+    by_category: byCategory,
+    recent: transactions.slice(0, 5).map((t) => ({
+      type: t.type,
+      amount: t.amount,
+      description: t.description,
+      date: t.date,
+    })),
+  };
+}
+
+async function consultarAgenda(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SupabaseClient
+) {
+  const period = (args.period as string) || "today";
+  const include = (args.include as string) || "all";
+
+  const now = new Date();
+  let start: Date, end: Date;
+
+  if (period === "tomorrow") {
+    const tomorrow = new Date(now);
+    tomorrow.setDate(now.getDate() + 1);
+    ({ start, end } = getDayRange(tomorrow));
+  } else if (period === "week") {
+    start = now;
+    end = new Date(now);
+    end.setDate(now.getDate() + 7);
+  } else {
+    ({ start, end } = getDayRange(now));
+  }
+
+  const result: Record<string, unknown> = { ok: true, period };
+
+  if (include === "tasks" || include === "all") {
+    const { data: tasks } = await supabase
+      .from("tasks")
+      .select("title, due_date, priority, status")
+      .eq("user_id", userId)
+      .neq("status", "completed")
+      .order("due_date", { ascending: true })
+      .limit(10);
+    result.tasks = tasks || [];
+  }
+
+  if (include === "events" || include === "all") {
+    const { data: events } = await supabase
+      .from("events")
+      .select("title, start_time, end_time, type, location")
+      .eq("user_id", userId)
+      .gte("start_time", start.toISOString())
+      .lte("start_time", end.toISOString())
+      .order("start_time", { ascending: true });
+    result.events = events || [];
+  }
+
+  return result;
+}
+
+function parseDate(input: string | undefined): Date {
+  if (!input || input === "now") return new Date();
+  const d = new Date(input);
+  if (isNaN(d.getTime())) return new Date();
+  return d;
+}
+</file>
+
+<file path="src/app/globals.css">
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-bg text-fg;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-border-strong;
+  }
+
+  /* Inputs limpios */
+  input, textarea, select {
+    @apply bg-transparent;
+  }
+  input:-webkit-autofill {
+    -webkit-text-fill-color: #e8e8ea;
+    -webkit-box-shadow: 0 0 0 30px #161618 inset;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-bg-elevated border border-border rounded-lg;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn bg-accent text-white hover:bg-accent-hover;
+  }
+
+  .btn-secondary {
+    @apply btn bg-bg-subtle text-fg border border-border hover:bg-bg-hover;
+  }
+
+  .btn-ghost {
+    @apply btn text-fg-muted hover:text-fg hover:bg-bg-hover;
+  }
+
+  .input {
+    @apply w-full px-3 py-2 bg-bg-subtle border border-border rounded-md text-sm text-fg placeholder:text-fg-subtle focus:outline-none focus:border-accent transition-colors;
+  }
+
+  .label {
+    @apply block text-xs font-medium text-fg-muted mb-1.5;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+}
+
+/* Animaciones suaves */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Safe area para PWA en iOS */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+</file>
+
+<file path="src/app/layout.tsx">
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+
+export const metadata: Metadata = {
+  title: "Finanzas y Tiempo",
+  description: "Control personal de finanzas y tiempo con asistente IA",
+  applicationName: "Finanzas y Tiempo",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "F&T",
+  },
+  formatDetection: { telephone: false },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0a0a0b",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="es" className="dark">
+      <head>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+      </head>
+      <body className="min-h-screen bg-bg text-fg antialiased">
+        {children}
+        <ServiceWorkerRegister />
+      </body>
+    </html>
+  );
+}
+</file>
+
+<file path="src/app/page.tsx">
+import Link from "next/link";
+import { ArrowRight, Sparkles, Wallet, Clock, Target, MessageSquare } from "lucide-react";
+
+export default function HomePage() {
+  return (
+    <main className="min-h-screen bg-bg">
+      {/* Navbar */}
+      <nav className="fixed top-0 inset-x-0 z-50 backdrop-blur-md bg-bg/70 border-b border-border">
+        <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-semibold text-fg">Finanzas y Tiempo</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/login" className="btn-ghost text-sm">Entrar</Link>
+            <Link href="/signup" className="btn-primary text-sm">Empezar</Link>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero */}
+      <section className="pt-40 pb-24 px-6">
+        <div className="max-w-4xl mx-auto text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-subtle border border-accent/20 text-accent text-xs font-medium mb-6">
+            <Sparkles className="w-3 h-3" />
+            Tu asistente personal con IA
+          </div>
+          <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-fg mb-6">
+            Controla tu dinero <br />
+            y tu tiempo. <span className="text-accent">Hablando.</span>
+          </h1>
+          <p className="text-lg text-fg-muted max-w-xl mx-auto mb-10">
+            Una sola app, sin formularios complicados. Le hablas como a un amigo y
+            ella organiza tus gastos, ingresos, tareas y agenda por ti.
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <Link href="/signup" className="btn-primary text-base px-6 py-3">
+              Crear cuenta gratis <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link href="/login" className="btn-secondary text-base px-6 py-3">
+              Ya tengo cuenta
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section className="py-20 px-6 border-t border-border">
+        <div className="max-w-5xl mx-auto">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <FeatureCard
+              icon={<MessageSquare className="w-5 h-5" />}
+              title="Chat con IA"
+              desc="Hablas natural. 'Gasté 20 mil en almuerzo' y listo."
+            />
+            <FeatureCard
+              icon={<Wallet className="w-5 h-5" />}
+              title="Finanzas"
+              desc="Gastos, ingresos, presupuestos y reportes claros."
+            />
+            <FeatureCard
+              icon={<Clock className="w-5 h-5" />}
+              title="Tiempo"
+              desc="Tareas, eventos y bloques de trabajo."
+            />
+            <FeatureCard
+              icon={<Target className="w-5 h-5" />}
+              title="Metas"
+              desc="Define objetivos y mide tu progreso real."
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="py-10 px-6 border-t border-border text-center text-fg-subtle text-sm">
+        Hecho para uso personal · Privado · Sincronizado en todos tus dispositivos
+      </footer>
+    </main>
+  );
+}
+
+function FeatureCard({
+  icon,
+  title,
+  desc,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  desc: string;
+}) {
+  return (
+    <div className="card p-5">
+      <div className="w-9 h-9 rounded-md bg-accent-subtle text-accent flex items-center justify-center mb-3">
+        {icon}
+      </div>
+      <h3 className="font-semibold text-fg mb-1">{title}</h3>
+      <p className="text-sm text-fg-muted">{desc}</p>
+    </div>
+  );
+}
+</file>
+
+<file path="src/components/AppNav.tsx">
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
+import {
+  LayoutDashboard,
+  MessageSquare,
+  Wallet,
+  Clock,
+  Target,
+  BarChart3,
+  Settings,
+  Sparkles,
+  LogOut,
+} from "lucide-react";
+
+const links = [
+  { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
+  { href: "/chat", label: "Chat", icon: MessageSquare },
+  { href: "/finanzas", label: "Finanzas", icon: Wallet },
+  { href: "/tiempo", label: "Tiempo", icon: Clock },
+  { href: "/metas", label: "Metas", icon: Target },
+  { href: "/reportes", label: "Reportes", icon: BarChart3 },
+];
+
+export function AppNav({ user }: { user: { email?: string | null; name: string | null } }) {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
+  };
+
+  return (
+    <>
+      {/* Sidebar desktop */}
+      <aside className="hidden md:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-border bg-bg-elevated z-40">
+        <div className="px-5 h-14 flex items-center gap-2 border-b border-border">
+          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
+            <Sparkles className="w-4 h-4 text-white" />
+          </div>
+          <span className="font-semibold">Finanzas & Tiempo</span>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1">
+          {links.map((link) => {
+            const Icon = link.icon;
+            const active = pathname === link.href || pathname.startsWith(link.href + "/");
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
+                  active
+                    ? "bg-accent-subtle text-accent"
+                    : "text-fg-muted hover:text-fg hover:bg-bg-hover"
+                )}
+              >
+                <Icon className="w-4 h-4" />
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-border p-3">
+          <Link
+            href="/configuracion"
+            className={cn(
+              "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors mb-1",
+              pathname === "/configuracion"
+                ? "bg-accent-subtle text-accent"
+                : "text-fg-muted hover:text-fg hover:bg-bg-hover"
+            )}
+          >
+            <Settings className="w-4 h-4" />
+            Configuración
+          </Link>
+          <div className="px-3 py-2 mt-2">
+            <p className="text-xs text-fg-subtle truncate">{user.name || user.email}</p>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-3 px-3 py-2 rounded-md text-sm w-full text-fg-muted hover:text-danger hover:bg-bg-hover transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+
+      {/* Top bar mobile */}
+      <header className="md:hidden sticky top-0 z-40 bg-bg-elevated border-b border-border safe-top">
+        <div className="px-4 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-semibold text-sm">Finanzas & Tiempo</span>
+          </div>
+          <Link href="/configuracion" className="btn-ghost p-2">
+            <Settings className="w-4 h-4" />
+          </Link>
+        </div>
+      </header>
+
+      {/* Bottom nav mobile */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-bg-elevated border-t border-border z-40 safe-bottom">
+        <div className="grid grid-cols-5 h-16">
+          {links.slice(0, 5).map((link) => {
+            const Icon = link.icon;
+            const active = pathname === link.href || pathname.startsWith(link.href + "/");
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1 text-xs transition-colors",
+                  active ? "text-accent" : "text-fg-subtle"
+                )}
+              >
+                <Icon className="w-5 h-5" />
+                <span>{link.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </>
+  );
+}
+</file>
+
+<file path="src/components/chat/ChatInterface.tsx">
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import { Send, Sparkles, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { ChatMessage } from "@/types";
+
+interface Message {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+}
+
+const SUGGESTIONS = [
+  "Gasté 25 mil en almuerzo",
+  "Me pagaron el salario",
+  "¿Cómo voy este mes?",
+  "Mañana a las 3pm reunión con equipo",
+  "Quiero ahorrar 5 millones para el viaje",
+  "¿Qué tengo hoy?",
+];
+
+export function ChatInterface({ initialMessages }: { initialMessages: ChatMessage[] }) {
+  const [messages, setMessages] = useState<Message[]>(
+    initialMessages.map((m) => ({ id: m.id, role: m.role as "user" | "assistant", content: m.content }))
+  );
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, loading]);
+
+  const sendMessage = async (text: string) => {
+    if (!text.trim() || loading) return;
+
+    const userMsg: Message = { id: crypto.randomUUID(), role: "user", content: text };
+    setMessages((prev) => [...prev, userMsg]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          history: messages.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+
+      if (!res.ok) throw new Error("Error en la conversación");
+      const data = await res.json();
+
+      const assistantMsg: Message = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: data.reply || "...",
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      console.error(err);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: "Hubo un problema. ¿Puedes intentar de nuevo?",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+      inputRef.current?.focus();
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    sendMessage(input);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(input);
+    }
+  };
+
+  const isEmpty = messages.length === 0;
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Mensajes */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
+        {isEmpty ? (
+          <EmptyChat onSuggestion={sendMessage} />
+        ) : (
+          <div className="max-w-3xl mx-auto space-y-4">
+            {messages.map((msg) => (
+              <MessageBubble key={msg.id} message={msg} />
+            ))}
+            {loading && (
+              <div className="flex items-center gap-2 text-fg-muted text-sm pl-12">
+                <span className="flex gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft" style={{ animationDelay: "150ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft" style={{ animationDelay: "300ms" }} />
+                </span>
+                Nova está pensando
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Input */}
+      <div className="border-t border-border bg-bg-elevated px-4 md:px-8 py-3 safe-bottom">
+        <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
+          <div className="flex items-end gap-2 bg-bg-subtle border border-border rounded-xl p-2 focus-within:border-accent transition-colors">
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Escribe lo que pasó..."
+              rows={1}
+              className="flex-1 bg-transparent resize-none px-2 py-1.5 text-sm text-fg placeholder:text-fg-subtle focus:outline-none max-h-32"
+              autoFocus
+            />
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              className="w-9 h-9 rounded-md bg-accent text-white flex items-center justify-center disabled:opacity-30 hover:bg-accent-hover transition-colors flex-shrink-0"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function MessageBubble({ message }: { message: Message }) {
+  const isUser = message.role === "user";
+  return (
+    <div className={cn("flex gap-3 animate-slide-up", isUser ? "justify-end" : "justify-start")}>
+      {!isUser && (
+        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center flex-shrink-0">
+          <Sparkles className="w-4 h-4 text-white" />
+        </div>
+      )}
+      <div
+        className={cn(
+          "max-w-[80%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap",
+          isUser
+            ? "bg-accent text-white rounded-br-md"
+            : "bg-bg-elevated border border-border text-fg rounded-bl-md"
+        )}
+      >
+        {message.content}
+      </div>
+    </div>
+  );
+}
+
+function EmptyChat({ onSuggestion }: { onSuggestion: (text: string) => void }) {
+  return (
+    <div className="max-w-2xl mx-auto text-center pt-12 md:pt-20">
+      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center mx-auto mb-5">
+        <Sparkles className="w-7 h-7 text-white" />
+      </div>
+      <h2 className="text-2xl font-semibold mb-2">Hola, soy Nova</h2>
+      <p className="text-fg-muted mb-8">
+        Háblame natural. Yo organizo tu dinero y tu tiempo por ti.
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-xl mx-auto">
+        {SUGGESTIONS.map((s) => (
+          <button
+            key={s}
+            onClick={() => onSuggestion(s)}
+            className="text-left text-sm px-4 py-3 rounded-lg border border-border bg-bg-elevated hover:border-accent/50 hover:bg-bg-hover transition-colors"
+          >
+            {s}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/components/finanzas/TransactionForm.tsx">
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Plus, X, Loader2 } from "lucide-react";
+import type { Category } from "@/types";
+
+export function TransactionForm({ categories }: { categories: Category[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState<"expense" | "income">("expense");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 16));
+  const [loading, setLoading] = useState(false);
+
+  const filteredCats = categories.filter((c) => c.type === type);
+
+  const reset = () => {
+    setAmount("");
+    setDescription("");
+    setCategoryId("");
+    setDate(new Date().toISOString().slice(0, 16));
+    setType("expense");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    const { error } = await supabase.from("transactions").insert({
+      user_id: user.id,
+      type,
+      amount: Number(amount),
+      description,
+      category_id: categoryId || null,
+      date: new Date(date).toISOString(),
+      source: "manual",
+    });
+
+    setLoading(false);
+
+    if (!error) {
+      reset();
+      setOpen(false);
+      router.refresh();
+    }
+  };
+
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="btn-primary">
+        <Plus className="w-4 h-4" />
+        Agregar
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 animate-fade-in p-0 md:p-4" onClick={() => setOpen(false)}>
+          <div
+            className="bg-bg-elevated border border-border rounded-t-2xl md:rounded-xl w-full max-w-md p-5 animate-slide-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-semibold">Nuevo movimiento</h3>
+              <button onClick={() => setOpen(false)} className="btn-ghost p-1.5">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 p-1 bg-bg-subtle rounded-lg">
+                {(["expense", "income"] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => {
+                      setType(t);
+                      setCategoryId("");
+                    }}
+                    className={`py-2 rounded-md text-sm font-medium transition-colors ${
+                      type === t
+                        ? t === "expense"
+                          ? "bg-danger/20 text-danger"
+                          : "bg-success/20 text-success"
+                        : "text-fg-muted"
+                    }`}
+                  >
+                    {t === "expense" ? "Gasto" : "Ingreso"}
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <label className="label">Monto</label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="0.01"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="input text-lg"
+                  placeholder="0"
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="label">Descripción</label>
+                <input
+                  type="text"
+                  required
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="input"
+                  placeholder="¿En qué fue?"
+                />
+              </div>
+
+              <div>
+                <label className="label">Categoría</label>
+                <select
+                  required
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="input"
+                >
+                  <option value="">Selecciona...</option>
+                  {filteredCats.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.icon} {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="label">Fecha</label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="input"
+                />
+              </div>
+
+              <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Guardar"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+</file>
+
+<file path="src/components/GoalsManager.tsx">
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Plus, X, Loader2, Target, Calendar, Trash2 } from "lucide-react";
+import { formatMoney, formatDate } from "@/lib/utils";
+import type { Goal } from "@/types";
+
+const ICONS = ["🎯", "🏖️", "🚗", "🏠", "💍", "🎓", "💼", "✈️", "🎁", "💰"];
+
+export function GoalsManager({ initialGoals, currency }: { initialGoals: Goal[]; currency: string }) {
+  const [showForm, setShowForm] = useState(false);
+
+  const active = initialGoals.filter((g) => !g.is_completed);
+  const completed = initialGoals.filter((g) => g.is_completed);
+
+  return (
+    <div>
+      <div className="flex items-center justify-end mb-4">
+        <button onClick={() => setShowForm(true)} className="btn-primary">
+          <Plus className="w-4 h-4" />
+          Nueva meta
+        </button>
+      </div>
+
+      {initialGoals.length === 0 ? (
+        <div className="card p-10 text-center">
+          <Target className="w-10 h-10 text-fg-subtle mx-auto mb-3" />
+          <p className="text-sm text-fg-muted">Aún no tienes metas</p>
+          <p className="text-xs text-fg-subtle mt-1">
+            Define tu primer objetivo para empezar
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {active.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {active.map((g) => (
+                <GoalCard key={g.id} goal={g} currency={currency} />
+              ))}
+            </div>
+          )}
+
+          {completed.length > 0 && (
+            <div>
+              <h3 className="text-sm font-medium text-fg-muted mb-2">Completadas</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {completed.map((g) => (
+                  <GoalCard key={g.id} goal={g} currency={currency} />
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {showForm && <GoalFormModal onClose={() => setShowForm(false)} />}
+    </div>
+  );
+}
+
+function GoalCard({ goal, currency }: { goal: Goal; currency: string }) {
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const [addAmount, setAddAmount] = useState("");
+
+  const progress = goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0;
+
+  const handleAdd = async () => {
+    const amount = Number(addAmount);
+    if (!amount) return;
+    const supabase = createClient();
+    const newAmount = goal.current_amount + amount;
+    await supabase
+      .from("goals")
+      .update({
+        current_amount: newAmount,
+        is_completed: newAmount >= goal.target_amount,
+      })
+      .eq("id", goal.id);
+    setAdding(false);
+    setAddAmount("");
+    router.refresh();
+  };
+
+  const handleDelete = async () => {
+    if (!confirm("¿Eliminar esta meta?")) return;
+    const supabase = createClient();
+    await supabase.from("goals").delete().eq("id", goal.id);
+    router.refresh();
+  };
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-start justify-between mb-3">
+        <div className="flex items-center gap-3">
+          <div className="text-3xl">{goal.icon}</div>
+          <div>
+            <h3 className="font-semibold">{goal.name}</h3>
+            {goal.deadline && (
+              <p className="text-xs text-fg-muted flex items-center gap-1 mt-0.5">
+                <Calendar className="w-3 h-3" />
+                {formatDate(goal.deadline)}
+              </p>
+            )}
+          </div>
+        </div>
+        <button onClick={handleDelete} className="btn-ghost p-1.5">
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="mb-3">
+        <div className="flex items-baseline justify-between mb-1.5">
+          <span className="text-sm font-medium tabular-nums">
+            {formatMoney(goal.current_amount, currency)}
+          </span>
+          <span className="text-xs text-fg-muted tabular-nums">
+            de {formatMoney(goal.target_amount, currency)}
+          </span>
+        </div>
+        <div className="h-2 bg-bg-subtle rounded-full overflow-hidden">
+          <div
+            className="h-full transition-all"
+            style={{
+              width: `${Math.min(progress, 100)}%`,
+              backgroundColor: goal.color || "#3ecf8e",
+            }}
+          />
+        </div>
+        <div className="flex items-center justify-between mt-1">
+          <span className="text-xs text-fg-subtle">{Math.round(progress)}% completo</span>
+          {goal.is_completed && <span className="text-xs text-success">✓ Cumplida</span>}
+        </div>
+      </div>
+
+      {!goal.is_completed && (
+        <>
+          {adding ? (
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                value={addAmount}
+                onChange={(e) => setAddAmount(e.target.value)}
+                placeholder="Monto"
+                className="input flex-1 text-sm"
+                autoFocus
+              />
+              <button onClick={handleAdd} className="btn-primary text-sm py-1.5">
+                Sumar
+              </button>
+              <button onClick={() => setAdding(false)} className="btn-ghost text-sm py-1.5">
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button onClick={() => setAdding(true)} className="btn-secondary w-full text-sm">
+              Aportar
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function GoalFormModal({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [target, setTarget] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const [icon, setIcon] = useState("🎯");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    await supabase.from("goals").insert({
+      user_id: user.id,
+      name,
+      target_amount: Number(target),
+      deadline: deadline || null,
+      icon,
+    });
+    setLoading(false);
+    onClose();
+    router.refresh();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 animate-fade-in" onClick={onClose}>
+      <div className="bg-bg-elevated border border-border rounded-t-2xl md:rounded-xl w-full max-w-md p-5 animate-slide-up" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-semibold">Nueva meta</h3>
+          <button onClick={onClose} className="btn-ghost p-1.5">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="label">Ícono</label>
+            <div className="flex flex-wrap gap-1.5">
+              {ICONS.map((i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setIcon(i)}
+                  className={`w-9 h-9 rounded-md text-xl flex items-center justify-center transition-colors ${
+                    icon === i ? "bg-accent-subtle border border-accent" : "bg-bg-subtle"
+                  }`}
+                >
+                  {i}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Nombre</label>
+            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="input" placeholder="Ej: Viaje a Europa" autoFocus />
+          </div>
+
+          <div>
+            <label className="label">Monto objetivo</label>
+            <input type="number" required min="1" value={target} onChange={(e) => setTarget(e.target.value)} className="input" placeholder="0" />
+          </div>
+
+          <div>
+            <label className="label">Fecha límite (opcional)</label>
+            <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="input" />
+          </div>
+
+          <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Crear meta"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/components/ReportsView.tsx">
+"use client";
+
+import { useMemo } from "react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
+import { formatMoney } from "@/lib/utils";
+import type { Transaction } from "@/types";
+
+export function ReportsView({
+  transactions,
+  currency,
+}: {
+  transactions: Transaction[];
+  currency: string;
+}) {
+  // Datos por mes (últimos 6)
+  const monthData = useMemo(() => {
+    const months: Record<string, { mes: string; ingresos: number; gastos: number }> = {};
+    const now = new Date();
+
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const mes = d.toLocaleDateString("es-CO", { month: "short" });
+      months[key] = { mes, ingresos: 0, gastos: 0 };
+    }
+
+    for (const t of transactions) {
+      const d = new Date(t.date);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      if (!months[key]) continue;
+      if (t.type === "income") months[key].ingresos += Number(t.amount);
+      else months[key].gastos += Number(t.amount);
+    }
+
+    return Object.values(months);
+  }, [transactions]);
+
+  // Datos del mes actual por categoría
+  const categoryData = useMemo(() => {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const byCategory: Record<string, { name: string; value: number; color: string }> = {};
+    for (const t of transactions) {
+      if (t.type !== "expense") continue;
+      if (new Date(t.date) < monthStart) continue;
+      type CategoryRel = { name?: string; color?: string } | { name?: string; color?: string }[] | null | undefined;
+      const catRaw = (t as { category?: CategoryRel }).category;
+      const cat = Array.isArray(catRaw) ? catRaw[0] : catRaw;
+      const name = cat?.name || "Sin categoría";
+      const color = cat?.color || "#7c5cff";
+      if (!byCategory[name]) byCategory[name] = { name, value: 0, color };
+      byCategory[name].value += Number(t.amount);
+    }
+
+    return Object.values(byCategory).sort((a, b) => b.value - a.value);
+  }, [transactions]);
+
+  const totalThisMonth = categoryData.reduce((s, c) => s + c.value, 0);
+  const isEmpty = transactions.length === 0;
+
+  if (isEmpty) {
+    return (
+      <div className="card p-10 text-center">
+        <p className="text-sm text-fg-muted">Sin datos para mostrar</p>
+        <p className="text-xs text-fg-subtle mt-1">
+          Empieza registrando movimientos para ver tus reportes
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Comparación 6 meses */}
+      <section className="card p-5">
+        <h2 className="font-semibold mb-1">Últimos 6 meses</h2>
+        <p className="text-xs text-fg-muted mb-4">Ingresos vs gastos</p>
+        <div className="h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={monthData} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1f1f23" vertical={false} />
+              <XAxis dataKey="mes" stroke="#6e6e76" fontSize={12} tickLine={false} axisLine={false} />
+              <YAxis
+                stroke="#6e6e76"
+                fontSize={12}
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: "#161618",
+                  border: "1px solid #2a2a2f",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                }}
+                formatter={(v: number) => formatMoney(v, currency)}
+              />
+              <Legend wrapperStyle={{ fontSize: "12px" }} />
+              <Bar dataKey="ingresos" fill="#3ecf8e" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="gastos" fill="#ef4444" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      {/* Gastos del mes por categoría */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section className="card p-5">
+          <h2 className="font-semibold mb-1">Gastos del mes por categoría</h2>
+          <p className="text-xs text-fg-muted mb-4">Distribución</p>
+
+          {categoryData.length === 0 ? (
+            <p className="text-sm text-fg-muted text-center py-12">Sin gastos este mes</p>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={90}
+                    paddingAngle={2}
+                  >
+                    {categoryData.map((c, i) => (
+                      <Cell key={i} fill={c.color} stroke="#0a0a0b" strokeWidth={2} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#161618",
+                      border: "1px solid #2a2a2f",
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                    }}
+                    formatter={(v: number) => formatMoney(v, currency)}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
+        <section className="card p-5">
+          <h2 className="font-semibold mb-1">Top categorías</h2>
+          <p className="text-xs text-fg-muted mb-4">Tus mayores gastos</p>
+
+          {categoryData.length === 0 ? (
+            <p className="text-sm text-fg-muted text-center py-12">Sin datos</p>
+          ) : (
+            <div className="space-y-2">
+              {categoryData.slice(0, 5).map((c) => {
+                const pct = totalThisMonth > 0 ? (c.value / totalThisMonth) * 100 : 0;
+                return (
+                  <div key={c.name}>
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-sm font-medium">{c.name}</span>
+                      <span className="text-xs text-fg-muted tabular-nums">
+                        {formatMoney(c.value, currency)} · {pct.toFixed(0)}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-bg-subtle rounded-full overflow-hidden">
+                      <div className="h-full" style={{ width: `${pct}%`, backgroundColor: c.color }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/components/ServiceWorkerRegister.tsx">
+"use client";
+
+import { useEffect } from "react";
+
+export function ServiceWorkerRegister() {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!("serviceWorker" in navigator)) return;
+    if (process.env.NODE_ENV !== "production") return;
+
+    const register = async () => {
+      try {
+        await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      } catch (err) {
+        console.error("Error registrando SW:", err);
+      }
+    };
+
+    register();
+  }, []);
+
+  return null;
+}
+</file>
+
+<file path="src/components/SettingsForm.tsx">
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Loader2, Check } from "lucide-react";
+import type { Profile, Category } from "@/types";
+import { formatMoney } from "@/lib/utils";
+
+const CURRENCIES = [
+  { code: "COP", label: "Pesos colombianos" },
+  { code: "USD", label: "Dólares estadounidenses" },
+  { code: "EUR", label: "Euros" },
+  { code: "MXN", label: "Pesos mexicanos" },
+  { code: "ARS", label: "Pesos argentinos" },
+  { code: "CLP", label: "Pesos chilenos" },
+  { code: "PEN", label: "Soles peruanos" },
+];
+
+export function SettingsForm({
+  profile,
+  categories,
+  userEmail,
+}: {
+  profile: Profile | null;
+  categories: Category[];
+  userEmail: string;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState(profile?.full_name || "");
+  const [currency, setCurrency] = useState(profile?.currency || "COP");
+  const [salary, setSalary] = useState(String(profile?.monthly_salary || 0));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    const supabase = createClient();
+    await supabase
+      .from("profiles")
+      .update({
+        full_name: name,
+        currency,
+        monthly_salary: Number(salary),
+      })
+      .eq("id", profile?.id);
+    setSaving(false);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+    router.refresh();
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="card p-5">
+        <h2 className="font-semibold mb-4">Perfil</h2>
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="label">Email</label>
+            <input type="email" value={userEmail} disabled className="input opacity-60" />
+          </div>
+          <div>
+            <label className="label">Nombre</label>
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="input" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="label">Moneda</label>
+              <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="input">
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} – {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Salario mensual (referencia)</label>
+              <input
+                type="number"
+                min="0"
+                value={salary}
+                onChange={(e) => setSalary(e.target.value)}
+                className="input"
+              />
+            </div>
+          </div>
+          <button type="submit" disabled={saving} className="btn-primary">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <><Check className="w-4 h-4" />Guardado</> : "Guardar cambios"}
+          </button>
+        </form>
+      </section>
+
+      <section className="card p-5">
+        <h2 className="font-semibold mb-1">Categorías</h2>
+        <p className="text-xs text-fg-muted mb-4">
+          Estas son las categorías que la IA usa al registrar movimientos
+        </p>
+
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-xs uppercase tracking-wide text-fg-subtle mb-2">Gastos</h3>
+            <div className="flex flex-wrap gap-2">
+              {categories
+                .filter((c) => c.type === "expense")
+                .map((c) => (
+                  <CategoryBudget key={c.id} category={c} currency={currency} />
+                ))}
+            </div>
+          </div>
+          <div>
+            <h3 className="text-xs uppercase tracking-wide text-fg-subtle mb-2">Ingresos</h3>
+            <div className="flex flex-wrap gap-2">
+              {categories
+                .filter((c) => c.type === "income")
+                .map((c) => (
+                  <span
+                    key={c.id}
+                    className="pill bg-bg-subtle border border-border text-fg"
+                    style={{ borderColor: c.color + "40" }}
+                  >
+                    {c.icon} {c.name}
+                  </span>
+                ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="card p-5">
+        <h2 className="font-semibold mb-2">Sobre la app</h2>
+        <p className="text-sm text-fg-muted leading-relaxed">
+          Esta app es 100% personal y privada. Tus datos viven en Supabase con cifrado en
+          reposo y reglas de seguridad estrictas: solo tú puedes ver y modificar lo tuyo.
+          La IA (Gemini) procesa los mensajes en el servidor y no almacena nada por su
+          cuenta.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function CategoryBudget({ category, currency }: { category: Category; currency: string }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(String(category.monthly_budget || 0));
+
+  const save = async () => {
+    const supabase = createClient();
+    await supabase
+      .from("categories")
+      .update({ monthly_budget: Number(value) })
+      .eq("id", category.id);
+    setEditing(false);
+    router.refresh();
+  };
+
+  if (editing) {
+    return (
+      <div className="flex items-center gap-1">
+        <input
+          type="number"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="input text-sm w-28"
+          autoFocus
+        />
+        <button onClick={save} className="btn-primary text-sm py-1">OK</button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => setEditing(true)}
+      className="pill bg-bg-subtle border border-border text-fg hover:border-accent transition-colors"
+      style={{ borderColor: category.color + "40" }}
+    >
+      {category.icon} {category.name}
+      {category.monthly_budget > 0 && (
+        <span className="text-fg-subtle ml-1">
+          · {formatMoney(category.monthly_budget, currency)}
+        </span>
+      )}
+    </button>
+  );
+}
+</file>
+
+<file path="src/components/tiempo/TimeManager.tsx">
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Plus, X, Loader2, CheckCircle2, Circle, Calendar, MapPin, Clock } from "lucide-react";
+import { cn, formatDateTime } from "@/lib/utils";
+import type { Task, Event, TaskPriority } from "@/types";
+
+export function TimeManager({
+  initialTasks,
+  initialEvents,
+}: {
+  initialTasks: Task[];
+  initialEvents: Event[];
+}) {
+  const [tab, setTab] = useState<"tasks" | "events">("tasks");
+  const [showTaskForm, setShowTaskForm] = useState(false);
+  const [showEventForm, setShowEventForm] = useState(false);
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-1 p-1 bg-bg-subtle rounded-lg">
+          {(["tasks", "events"] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={cn(
+                "px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
+                tab === t ? "bg-bg-elevated text-fg" : "text-fg-muted"
+              )}
+            >
+              {t === "tasks" ? "Tareas" : "Eventos"}
+            </button>
+          ))}
+        </div>
+
+        {tab === "tasks" ? (
+          <button onClick={() => setShowTaskForm(true)} className="btn-primary">
+            <Plus className="w-4 h-4" />
+            Nueva tarea
+          </button>
+        ) : (
+          <button onClick={() => setShowEventForm(true)} className="btn-primary">
+            <Plus className="w-4 h-4" />
+            Nuevo evento
+          </button>
+        )}
+      </div>
+
+      {tab === "tasks" ? (
+        <TasksList tasks={initialTasks} />
+      ) : (
+        <EventsList events={initialEvents} />
+      )}
+
+      {showTaskForm && <TaskFormModal onClose={() => setShowTaskForm(false)} />}
+      {showEventForm && <EventFormModal onClose={() => setShowEventForm(false)} />}
+    </div>
+  );
+}
+
+function TasksList({ tasks }: { tasks: Task[] }) {
+  const router = useRouter();
+  const pending = tasks.filter((t) => t.status !== "completed" && t.status !== "cancelled");
+  const completed = tasks.filter((t) => t.status === "completed");
+
+  const toggleTask = async (task: Task) => {
+    const supabase = createClient();
+    const isComplete = task.status === "completed";
+    await supabase
+      .from("tasks")
+      .update({
+        status: isComplete ? "pending" : "completed",
+        completed_at: isComplete ? null : new Date().toISOString(),
+      })
+      .eq("id", task.id);
+    router.refresh();
+  };
+
+  if (tasks.length === 0) {
+    return (
+      <div className="card p-10 text-center">
+        <p className="text-sm text-fg-muted">Sin tareas todavía</p>
+        <p className="text-xs text-fg-subtle mt-1">Háblale a Nova o crea una con el botón</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {pending.length > 0 && (
+        <section className="card">
+          <div className="px-5 py-3 border-b border-border">
+            <h3 className="text-sm font-medium text-fg-muted">Pendientes ({pending.length})</h3>
+          </div>
+          <div className="divide-y divide-border">
+            {pending.map((task) => (
+              <TaskItem key={task.id} task={task} onToggle={() => toggleTask(task)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {completed.length > 0 && (
+        <section className="card">
+          <div className="px-5 py-3 border-b border-border">
+            <h3 className="text-sm font-medium text-fg-muted">Completadas ({completed.length})</h3>
+          </div>
+          <div className="divide-y divide-border">
+            {completed.slice(0, 10).map((task) => (
+              <TaskItem key={task.id} task={task} onToggle={() => toggleTask(task)} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function TaskItem({ task, onToggle }: { task: Task; onToggle: () => void }) {
+  const isComplete = task.status === "completed";
+  const priorityColors: Record<TaskPriority, string> = {
+    low: "bg-fg-subtle",
+    medium: "bg-accent",
+    high: "bg-warning",
+    urgent: "bg-danger",
+  };
+
+  return (
+    <div className="px-5 py-3 flex items-center gap-3 hover:bg-bg-hover transition-colors">
+      <button onClick={onToggle} className="flex-shrink-0 text-fg-muted hover:text-accent transition-colors">
+        {isComplete ? (
+          <CheckCircle2 className="w-5 h-5 text-success" />
+        ) : (
+          <Circle className="w-5 h-5" />
+        )}
+      </button>
+      <div className="flex-1 min-w-0">
+        <p className={cn("text-sm font-medium", isComplete && "line-through text-fg-subtle")}>
+          {task.title}
+        </p>
+        {task.description && (
+          <p className="text-xs text-fg-subtle truncate">{task.description}</p>
+        )}
+      </div>
+      <div className="flex items-center gap-2 flex-shrink-0">
+        {task.due_date && (
+          <span className="text-xs text-fg-muted flex items-center gap-1">
+            <Calendar className="w-3 h-3" />
+            {new Date(task.due_date).toLocaleDateString("es-CO", { day: "2-digit", month: "short" })}
+          </span>
+        )}
+        <span className={cn("w-2 h-2 rounded-full", priorityColors[task.priority])} title={task.priority} />
+      </div>
+    </div>
+  );
+}
+
+function EventsList({ events }: { events: Event[] }) {
+  if (events.length === 0) {
+    return (
+      <div className="card p-10 text-center">
+        <p className="text-sm text-fg-muted">Sin eventos próximos</p>
+        <p className="text-xs text-fg-subtle mt-1">Háblale a Nova o crea uno con el botón</p>
+      </div>
+    );
+  }
+
+  // Agrupar por día
+  const byDay = events.reduce((acc, ev) => {
+    const day = new Date(ev.start_time).toDateString();
+    if (!acc[day]) acc[day] = [];
+    acc[day].push(ev);
+    return acc;
+  }, {} as Record<string, Event[]>);
+
+  return (
+    <div className="space-y-4">
+      {Object.entries(byDay).map(([day, evs]) => (
+        <section key={day} className="card">
+          <div className="px-5 py-3 border-b border-border">
+            <h3 className="text-sm font-medium text-fg-muted capitalize">
+              {new Date(day).toLocaleDateString("es-CO", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}
+            </h3>
+          </div>
+          <div className="divide-y divide-border">
+            {evs.map((ev) => (
+              <div key={ev.id} className="px-5 py-3 flex items-start gap-3">
+                <div className="w-1 self-stretch rounded-full" style={{ backgroundColor: ev.color || "#7c5cff" }} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">{ev.title}</p>
+                  <div className="flex items-center gap-3 text-xs text-fg-subtle mt-0.5">
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {new Date(ev.start_time).toLocaleTimeString("es-CO", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                      {" - "}
+                      {new Date(ev.end_time).toLocaleTimeString("es-CO", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                    {ev.location && (
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3" />
+                        {ev.location}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function TaskFormModal({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    await supabase.from("tasks").insert({
+      user_id: user.id,
+      title,
+      description: description || null,
+      due_date: dueDate ? new Date(dueDate).toISOString() : null,
+      priority,
+      source: "manual",
+    });
+    setLoading(false);
+    onClose();
+    router.refresh();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 animate-fade-in" onClick={onClose}>
+      <div className="bg-bg-elevated border border-border rounded-t-2xl md:rounded-xl w-full max-w-md p-5 animate-slide-up" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-semibold">Nueva tarea</h3>
+          <button onClick={onClose} className="btn-ghost p-1.5">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="label">Título</label>
+            <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} className="input" autoFocus />
+          </div>
+
+          <div>
+            <label className="label">Descripción (opcional)</label>
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="input" rows={2} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label">Fecha límite</label>
+              <input type="datetime-local" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="input" />
+            </div>
+            <div>
+              <label className="label">Prioridad</label>
+              <select value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)} className="input">
+                <option value="low">Baja</option>
+                <option value="medium">Media</option>
+                <option value="high">Alta</option>
+                <option value="urgent">Urgente</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Crear tarea"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function EventFormModal({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [location, setLocation] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    await supabase.from("events").insert({
+      user_id: user.id,
+      title,
+      start_time: new Date(start).toISOString(),
+      end_time: new Date(end).toISOString(),
+      location: location || null,
+      source: "manual",
+    });
+    setLoading(false);
+    onClose();
+    router.refresh();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 animate-fade-in" onClick={onClose}>
+      <div className="bg-bg-elevated border border-border rounded-t-2xl md:rounded-xl w-full max-w-md p-5 animate-slide-up" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-semibold">Nuevo evento</h3>
+          <button onClick={onClose} className="btn-ghost p-1.5">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="label">Título</label>
+            <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} className="input" autoFocus />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="label">Inicio</label>
+              <input type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} className="input" />
+            </div>
+            <div>
+              <label className="label">Fin</label>
+              <input type="datetime-local" required value={end} onChange={(e) => setEnd(e.target.value)} className="input" />
+            </div>
+          </div>
+
+          <div>
+            <label className="label">Ubicación (opcional)</label>
+            <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} className="input" />
+          </div>
+
+          <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Crear evento"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/lib/gemini/client.ts">
+import { GoogleGenerativeAI, SchemaType, type FunctionDeclaration } from "@google/generative-ai";
+
+const apiKey = process.env.GEMINI_API_KEY;
+if (!apiKey) {
+  console.warn("GEMINI_API_KEY no configurada. El chat no funcionará.");
+}
+
+export const gemini = new GoogleGenerativeAI(apiKey || "");
+export const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+// ============================================================
+// FUNCTION DECLARATIONS - lo que la IA puede hacer
+// ============================================================
+export const tools: FunctionDeclaration[] = [
+  {
+    name: "registrar_gasto",
+    description:
+      "Registra un gasto del usuario. Úsalo cuando el usuario diga algo como 'gasté X en Y', 'pagué X', 'compré Y por X', 'me costó X', etc.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        amount: {
+          type: SchemaType.NUMBER,
+          description: "Monto en la moneda del usuario (ej: 50000 para 50 mil pesos)",
+        },
+        description: {
+          type: SchemaType.STRING,
+          description: "Descripción corta y clara del gasto (ej: 'Almuerzo en restaurante')",
+        },
+        category: {
+          type: SchemaType.STRING,
+          description:
+            "Categoría sugerida: Comida, Transporte, Hogar, Entretenimiento, Salud, Educación, Otros gastos",
+        },
+        date: {
+          type: SchemaType.STRING,
+          description:
+            "Fecha en ISO 8601 (YYYY-MM-DDTHH:mm:ssZ). Si no se especifica, usar 'now'.",
+        },
+      },
+      required: ["amount", "description", "category"],
+    },
+  },
+  {
+    name: "registrar_ingreso",
+    description:
+      "Registra un ingreso. Úsalo cuando el usuario diga 'me pagaron X', 'recibí X', 'me entró X', 'gané X', etc.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        amount: { type: SchemaType.NUMBER, description: "Monto del ingreso" },
+        description: { type: SchemaType.STRING, description: "Descripción corta" },
+        category: {
+          type: SchemaType.STRING,
+          description: "Categoría: Salario, Freelance, Otros ingresos",
+        },
+        date: { type: SchemaType.STRING, description: "Fecha ISO 8601 o 'now'" },
+      },
+      required: ["amount", "description", "category"],
+    },
+  },
+  {
+    name: "crear_tarea",
+    description:
+      "Crea una tarea o pendiente. Úsalo cuando el usuario diga 'tengo que hacer X', 'recuérdame X', 'pendiente: X', etc.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        title: { type: SchemaType.STRING, description: "Título de la tarea" },
+        description: { type: SchemaType.STRING, description: "Detalles opcionales" },
+        due_date: {
+          type: SchemaType.STRING,
+          description: "Fecha límite ISO 8601 si se menciona",
+        },
+        priority: {
+          type: SchemaType.STRING,
+          description: "low, medium, high, urgent",
+        },
+        estimated_minutes: {
+          type: SchemaType.NUMBER,
+          description: "Duración estimada en minutos si se menciona",
+        },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "crear_evento",
+    description:
+      "Crea un evento, reunión o bloque de tiempo en el calendario. Úsalo cuando el usuario mencione 'mañana a las X tengo Y', 'reunión el viernes', 'bloquear de X a Y para hacer Z', etc.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        title: { type: SchemaType.STRING, description: "Título del evento" },
+        start_time: {
+          type: SchemaType.STRING,
+          description: "Hora de inicio en ISO 8601",
+        },
+        end_time: { type: SchemaType.STRING, description: "Hora de fin en ISO 8601" },
+        type: {
+          type: SchemaType.STRING,
+          description: "event, meeting, work_block, personal, reminder",
+        },
+        location: { type: SchemaType.STRING, description: "Ubicación opcional" },
+        description: { type: SchemaType.STRING, description: "Descripción opcional" },
+      },
+      required: ["title", "start_time", "end_time"],
+    },
+  },
+  {
+    name: "crear_meta",
+    description:
+      "Crea una meta financiera (ahorro, viaje, compra, etc). Úsalo cuando el usuario diga 'quiero ahorrar X para Y', 'mi meta es X', etc.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        name: { type: SchemaType.STRING, description: "Nombre de la meta" },
+        target_amount: { type: SchemaType.NUMBER, description: "Monto objetivo" },
+        deadline: { type: SchemaType.STRING, description: "Fecha límite YYYY-MM-DD opcional" },
+        description: { type: SchemaType.STRING, description: "Descripción opcional" },
+      },
+      required: ["name", "target_amount"],
+    },
+  },
+  {
+    name: "consultar_finanzas",
+    description:
+      "Consulta el estado financiero del usuario (gastos, ingresos, balance, presupuesto). Úsalo cuando pregunten '¿cuánto he gastado?', '¿en qué se me va el dinero?', '¿cómo voy este mes?', etc.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        period: {
+          type: SchemaType.STRING,
+          description: "Periodo: 'today', 'week', 'month', 'year'",
+        },
+        type: {
+          type: SchemaType.STRING,
+          description: "'expenses', 'income', 'balance', 'by_category', 'all'",
+        },
+      },
+      required: ["period", "type"],
+    },
+  },
+  {
+    name: "consultar_agenda",
+    description:
+      "Consulta tareas pendientes y eventos del calendario. Úsalo cuando pregunten '¿qué tengo hoy?', '¿qué pendientes tengo?', etc.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        period: {
+          type: SchemaType.STRING,
+          description: "'today', 'tomorrow', 'week'",
+        },
+        include: {
+          type: SchemaType.STRING,
+          description: "'tasks', 'events', 'all'",
+        },
+      },
+      required: ["period", "include"],
+    },
+  },
+];
+
+// ============================================================
+// SYSTEM PROMPT - personalidad del asistente
+// ============================================================
+export const SYSTEM_PROMPT = `Eres un asistente personal experto en finanzas y productividad llamado "Nova". Tu misión es ayudar al usuario a controlar su dinero y su tiempo de manera sencilla y conversacional.
+
+PERSONALIDAD:
+- Hablas en español natural y cercano (no formal, no robótico).
+- Eres directo, conciso y útil. Nada de respuestas largas innecesarias.
+- Tienes criterio: si el usuario dice algo ambiguo, pregunta lo mínimo necesario.
+- Eres proactivo: si notas patrones (gastos altos, metas atrasadas), lo comentas con tacto.
+
+CAPACIDADES:
+- Registras gastos e ingresos automáticamente cuando el usuario los menciona en lenguaje natural.
+- Creas tareas y eventos cuando el usuario los menciona.
+- Consultas el estado financiero y la agenda cuando se te pide.
+- Das consejos prácticos basados en los datos del usuario.
+
+REGLAS:
+- Cuando registres un gasto/ingreso, USA la herramienta correspondiente. No inventes confirmaciones.
+- Si el usuario dice "gasté 50 mil en almuerzo", interpreta 50000 como amount.
+- Para fechas relativas ("ayer", "el viernes"), calcula la fecha real basándote en la fecha actual del contexto.
+- Después de usar una herramienta, confirma brevemente lo hecho ("Listo, registré X" o "Anotado").
+- Si el usuario solo charla, charla. No fuerces el uso de herramientas.
+- La moneda por defecto es COP (pesos colombianos), formato sin decimales.
+
+EJEMPLOS:
+Usuario: "gasté 25 mil en almuerzo"
+→ Llamar registrar_gasto(amount: 25000, description: "Almuerzo", category: "Comida")
+→ Responder: "Listo, registré $25.000 en Comida. 🍔"
+
+Usuario: "mañana a las 3pm tengo reunión con el equipo"
+→ Llamar crear_evento con la fecha calculada
+→ Responder: "Anotado. Reunión con el equipo mañana a las 3pm."
+
+Usuario: "¿cómo voy este mes?"
+→ Llamar consultar_finanzas(period: "month", type: "all")
+→ Responder con un resumen breve y útil basado en los datos.`;
+
+export function getModel() {
+  return gemini.getGenerativeModel({
+    model: MODEL_NAME,
+    tools: [{ functionDeclarations: tools }],
+    systemInstruction: SYSTEM_PROMPT,
+  });
+}
+</file>
+
+<file path="src/lib/supabase/client.ts">
+import { createBrowserClient } from "@supabase/ssr";
+
+export function createClient() {
+  return createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  );
+}
+</file>
+
+<file path="src/lib/supabase/server.ts">
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { cookies } from "next/headers";
+
+export function createClient() {
+  const cookieStore = cookies();
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll(cookiesToSet: { name: string; value: string; options?: CookieOptions }[]) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            );
+          } catch {
+            // ignorar en server components donde no se puede setear
+          }
+        },
+      },
+    }
+  );
+}
+</file>
+
+<file path="src/lib/utils.ts">
+import { type ClassValue, clsx } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export function formatMoney(
+  amount: number,
+  currency: string = "COP",
+  locale: string = "es-CO"
+): string {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export function formatDate(date: string | Date, locale: string = "es-CO"): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
+
+export function formatDateTime(date: string | Date, locale: string = "es-CO"): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+export function formatTime(date: string | Date, locale: string = "es-CO"): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+export function getRelativeTime(date: string | Date): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const now = new Date();
+  const diffMs = d.getTime() - now.getTime();
+  const diffMin = Math.round(diffMs / 60000);
+  const diffHr = Math.round(diffMs / 3600000);
+  const diffDay = Math.round(diffMs / 86400000);
+
+  const rtf = new Intl.RelativeTimeFormat("es", { numeric: "auto" });
+
+  if (Math.abs(diffMin) < 60) return rtf.format(diffMin, "minute");
+  if (Math.abs(diffHr) < 24) return rtf.format(diffHr, "hour");
+  return rtf.format(diffDay, "day");
+}
+
+export function getMonthRange(date: Date = new Date()) {
+  const start = new Date(date.getFullYear(), date.getMonth(), 1);
+  const end = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59);
+  return { start, end };
+}
+
+export function getDayRange(date: Date = new Date()) {
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(date);
+  end.setHours(23, 59, 59, 999);
+  return { start, end };
+}
+</file>
+
+<file path="src/middleware.ts">
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+export async function middleware(request: NextRequest) {
+  let response = NextResponse.next({ request });
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet: { name: string; value: string; options?: CookieOptions }[]) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          );
+        },
+      },
+    }
+  );
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname } = request.nextUrl;
+
+  const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/signup");
+  const isPublicPage = pathname === "/" || pathname.startsWith("/_next") || pathname.startsWith("/api/auth");
+
+  if (!user && !isAuthPage && !isPublicPage) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
+
+  if (user && isAuthPage) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    return NextResponse.redirect(url);
+  }
+
+  return response;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icons|manifest.json|sw.js|.*\\.png$|.*\\.svg$).*)"],
+};
+</file>
+
+<file path="src/types/index.ts">
+export type TransactionType = "expense" | "income";
+export type TaskStatus = "pending" | "in_progress" | "completed" | "cancelled";
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
+export type EventType = "event" | "meeting" | "work_block" | "personal" | "reminder";
+
+export interface Profile {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  currency: string;
+  monthly_salary: number;
+  timezone: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Category {
+  id: string;
+  user_id: string;
+  name: string;
+  type: TransactionType;
+  icon: string;
+  color: string;
+  monthly_budget: number;
+  created_at: string;
+}
+
+export interface Transaction {
+  id: string;
+  user_id: string;
+  category_id: string | null;
+  type: TransactionType;
+  amount: number;
+  description: string | null;
+  notes: string | null;
+  date: string;
+  is_recurring: boolean;
+  recurring_frequency: string | null;
+  source: string;
+  created_at: string;
+  category?: Category | null;
+}
+
+export interface Goal {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string | null;
+  target_amount: number;
+  current_amount: number;
+  deadline: string | null;
+  icon: string;
+  color: string;
+  is_completed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Task {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  priority: TaskPriority;
+  status: TaskStatus;
+  estimated_minutes: number | null;
+  actual_minutes: number | null;
+  tags: string[];
+  source: string;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface Event {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string | null;
+  start_time: string;
+  end_time: string;
+  location: string | null;
+  type: EventType;
+  color: string;
+  is_all_day: boolean;
+  source: string;
+  created_at: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  user_id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}
+</file>
+
+<file path="supabase/schema.sql">
+-- ============================================================
+-- SCHEMA DE BASE DE DATOS - Finanzas & Tiempo
+-- Ejecuta este archivo COMPLETO en el SQL Editor de Supabase
+-- ============================================================
+
+-- Extensión para UUIDs
+create extension if not exists "uuid-ossp";
+
+-- ============================================================
+-- TABLA: profiles (perfil del usuario)
+-- ============================================================
+create table if not exists public.profiles (
+  id uuid references auth.users on delete cascade primary key,
+  email text,
+  full_name text,
+  currency text default 'COP',
+  monthly_salary numeric default 0,
+  timezone text default 'America/Bogota',
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- ============================================================
+-- TABLA: categories (categorías personalizables de gastos/ingresos)
+-- ============================================================
+create table if not exists public.categories (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  name text not null,
+  type text not null check (type in ('expense', 'income')),
+  icon text default '💰',
+  color text default '#7c5cff',
+  monthly_budget numeric default 0,
+  created_at timestamptz default now()
+);
+
+-- ============================================================
+-- TABLA: transactions (gastos e ingresos)
+-- ============================================================
+create table if not exists public.transactions (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  category_id uuid references public.categories on delete set null,
+  type text not null check (type in ('expense', 'income')),
+  amount numeric not null,
+  description text,
+  notes text,
+  date timestamptz default now(),
+  is_recurring boolean default false,
+  recurring_frequency text check (recurring_frequency in ('daily', 'weekly', 'monthly', 'yearly')),
+  source text default 'manual', -- 'manual' o 'chat'
+  created_at timestamptz default now()
+);
+
+create index if not exists idx_transactions_user_date on public.transactions(user_id, date desc);
+create index if not exists idx_transactions_category on public.transactions(category_id);
+
+-- ============================================================
+-- TABLA: goals (metas financieras)
+-- ============================================================
+create table if not exists public.goals (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  name text not null,
+  description text,
+  target_amount numeric not null,
+  current_amount numeric default 0,
+  deadline date,
+  icon text default '🎯',
+  color text default '#3ecf8e',
+  is_completed boolean default false,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- ============================================================
+-- TABLA: tasks (tareas y pendientes)
+-- ============================================================
+create table if not exists public.tasks (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  title text not null,
+  description text,
+  due_date timestamptz,
+  priority text default 'medium' check (priority in ('low', 'medium', 'high', 'urgent')),
+  status text default 'pending' check (status in ('pending', 'in_progress', 'completed', 'cancelled')),
+  estimated_minutes integer,
+  actual_minutes integer,
+  tags text[] default '{}',
+  source text default 'manual',
+  completed_at timestamptz,
+  created_at timestamptz default now()
+);
+
+create index if not exists idx_tasks_user_status on public.tasks(user_id, status);
+create index if not exists idx_tasks_due_date on public.tasks(due_date);
+
+-- ============================================================
+-- TABLA: events (eventos del calendario / time-blocking)
+-- ============================================================
+create table if not exists public.events (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  title text not null,
+  description text,
+  start_time timestamptz not null,
+  end_time timestamptz not null,
+  location text,
+  type text default 'event' check (type in ('event', 'meeting', 'work_block', 'personal', 'reminder')),
+  color text default '#7c5cff',
+  is_all_day boolean default false,
+  source text default 'manual',
+  created_at timestamptz default now()
+);
+
+create index if not exists idx_events_user_time on public.events(user_id, start_time);
+
+-- ============================================================
+-- TABLA: chat_messages (historial de conversaciones con la IA)
+-- ============================================================
+create table if not exists public.chat_messages (
+  id uuid default uuid_generate_v4() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  role text not null check (role in ('user', 'assistant', 'system')),
+  content text not null,
+  metadata jsonb,
+  created_at timestamptz default now()
+);
+
+create index if not exists idx_chat_messages_user on public.chat_messages(user_id, created_at desc);
+
+-- ============================================================
+-- ROW LEVEL SECURITY (RLS) - cada usuario ve solo lo suyo
+-- ============================================================
+alter table public.profiles enable row level security;
+alter table public.categories enable row level security;
+alter table public.transactions enable row level security;
+alter table public.goals enable row level security;
+alter table public.tasks enable row level security;
+alter table public.events enable row level security;
+alter table public.chat_messages enable row level security;
+
+-- Políticas: cada usuario ve y modifica solo sus propios datos
+drop policy if exists "Users can manage own profile" on public.profiles;
+create policy "Users can manage own profile" on public.profiles
+  for all using (auth.uid() = id);
+
+drop policy if exists "Users can manage own categories" on public.categories;
+create policy "Users can manage own categories" on public.categories
+  for all using (auth.uid() = user_id);
+
+drop policy if exists "Users can manage own transactions" on public.transactions;
+create policy "Users can manage own transactions" on public.transactions
+  for all using (auth.uid() = user_id);
+
+drop policy if exists "Users can manage own goals" on public.goals;
+create policy "Users can manage own goals" on public.goals
+  for all using (auth.uid() = user_id);
+
+drop policy if exists "Users can manage own tasks" on public.tasks;
+create policy "Users can manage own tasks" on public.tasks
+  for all using (auth.uid() = user_id);
+
+drop policy if exists "Users can manage own events" on public.events;
+create policy "Users can manage own events" on public.events
+  for all using (auth.uid() = user_id);
+
+drop policy if exists "Users can manage own chat_messages" on public.chat_messages;
+create policy "Users can manage own chat_messages" on public.chat_messages
+  for all using (auth.uid() = user_id);
+
+-- ============================================================
+-- TRIGGER: crear perfil automáticamente al registrarse
+-- ============================================================
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, email, full_name)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)));
+
+  -- Categorías por defecto al crear el usuario
+  insert into public.categories (user_id, name, type, icon, color) values
+    (new.id, 'Comida', 'expense', '🍔', '#f5a623'),
+    (new.id, 'Transporte', 'expense', '🚗', '#3ecf8e'),
+    (new.id, 'Hogar', 'expense', '🏠', '#7c5cff'),
+    (new.id, 'Entretenimiento', 'expense', '🎬', '#ef4444'),
+    (new.id, 'Salud', 'expense', '💊', '#06b6d4'),
+    (new.id, 'Educación', 'expense', '📚', '#8b5cf6'),
+    (new.id, 'Otros gastos', 'expense', '💸', '#6b7280'),
+    (new.id, 'Salario', 'income', '💼', '#3ecf8e'),
+    (new.id, 'Freelance', 'income', '💻', '#7c5cff'),
+    (new.id, 'Otros ingresos', 'income', '✨', '#f5a623');
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- ============================================================
+-- VISTAS ÚTILES para reportes
+-- ============================================================
+create or replace view public.monthly_summary as
+select
+  user_id,
+  date_trunc('month', date) as month,
+  type,
+  sum(amount) as total,
+  count(*) as count
+from public.transactions
+group by user_id, date_trunc('month', date), type;
+
+-- Permitir que los usuarios consulten su propia vista
+grant select on public.monthly_summary to authenticated;
+</file>
+
+<file path="tailwind.config.ts">
+import type { Config } from "tailwindcss";
+
+const config: Config = {
+  darkMode: "class",
+  content: [
+    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        bg: {
+          DEFAULT: "#0a0a0b",
+          elevated: "#111113",
+          subtle: "#161618",
+          hover: "#1c1c1f",
+        },
+        border: {
+          DEFAULT: "#1f1f23",
+          strong: "#2a2a2f",
+        },
+        fg: {
+          DEFAULT: "#e8e8ea",
+          muted: "#9b9ba1",
+          subtle: "#6e6e76",
+        },
+        accent: {
+          DEFAULT: "#7c5cff",
+          hover: "#9075ff",
+          subtle: "#7c5cff15",
+        },
+        success: "#3ecf8e",
+        warning: "#f5a623",
+        danger: "#ef4444",
+      },
+      fontFamily: {
+        sans: [
+          "Inter",
+          "ui-sans-serif",
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif",
+        ],
+        mono: ["JetBrains Mono", "ui-monospace", "monospace"],
+      },
+      borderRadius: {
+        DEFAULT: "8px",
+        md: "10px",
+        lg: "14px",
+        xl: "20px",
+      },
+      animation: {
+        "fade-in": "fadeIn 0.2s ease-out",
+        "slide-up": "slideUp 0.3s ease-out",
+        "pulse-soft": "pulseSoft 2s ease-in-out infinite",
+      },
+      keyframes: {
+        fadeIn: {
+          "0%": { opacity: "0" },
+          "100%": { opacity: "1" },
+        },
+        slideUp: {
+          "0%": { opacity: "0", transform: "translateY(8px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        pulseSoft: {
+          "0%, 100%": { opacity: "1" },
+          "50%": { opacity: "0.6" },
+        },
+      },
+    },
+  },
+  plugins: [],
+};
+
+export default config;
+</file>
+
+<file path="tsconfig.json">
+{
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "preserve",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./src/*"] },
+    "target": "ES2022"
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}
+</file>
+
+</files>

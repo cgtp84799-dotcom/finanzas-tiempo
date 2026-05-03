@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-bg text-fg;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-border-strong;
+  }
+
+  /* Inputs limpios */
+  input, textarea, select {
+    @apply bg-transparent;
+  }
+  input:-webkit-autofill {
+    -webkit-text-fill-color: #e8e8ea;
+    -webkit-box-shadow: 0 0 0 30px #161618 inset;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-bg-elevated border border-border rounded-lg;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn bg-accent text-white hover:bg-accent-hover;
+  }
+
+  .btn-secondary {
+    @apply btn bg-bg-subtle text-fg border border-border hover:bg-bg-hover;
+  }
+
+  .btn-ghost {
+    @apply btn text-fg-muted hover:text-fg hover:bg-bg-hover;
+  }
+
+  .input {
+    @apply w-full px-3 py-2 bg-bg-subtle border border-border rounded-md text-sm text-fg placeholder:text-fg-subtle focus:outline-none focus:border-accent transition-colors;
+  }
+
+  .label {
+    @apply block text-xs font-medium text-fg-muted mb-1.5;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+}
+
+/* Animaciones suaves */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Safe area para PWA en iOS */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
