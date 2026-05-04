@@ -15,18 +15,36 @@ import {
   Sparkles,
   LogOut,
   Brain,
+  PieChart,
+  Church,
 } from "lucide-react";
 
 const links = [
   { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
   { href: "/chat", label: "Chat", icon: MessageSquare },
   { href: "/finanzas", label: "Finanzas", icon: Wallet },
+  { href: "/presupuesto", label: "Presupuesto", icon: PieChart },
+  { href: "/diezmo", label: "Diezmo", icon: Church, isHoly: true },
   { href: "/tiempo", label: "Tiempo", icon: Clock },
   { href: "/metas", label: "Metas", icon: Target },
   { href: "/reportes", label: "Reportes", icon: BarChart3 },
 ];
 
-export function AppNav({ user }: { user: { email?: string | null; name: string | null } }) {
+const mobileLinks = [
+  { href: "/dashboard", label: "Inicio", icon: LayoutDashboard },
+  { href: "/chat", label: "Chat", icon: MessageSquare },
+  { href: "/finanzas", label: "Finanzas", icon: Wallet },
+  { href: "/presupuesto", label: "Plan", icon: PieChart },
+  { href: "/tiempo", label: "Tiempo", icon: Clock },
+];
+
+export function AppNav({
+  user,
+  titheEnabled,
+}: {
+  user: { email?: string | null; name: string | null };
+  titheEnabled?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -36,6 +54,10 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
     router.push("/login");
     router.refresh();
   };
+
+  const visibleLinks = links.filter(
+    (l) => !(l.href === "/diezmo" && !titheEnabled)
+  );
 
   return (
     <>
@@ -48,10 +70,12 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
           <span className="font-semibold">Mayordomo</span>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          {links.map((link) => {
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {visibleLinks.map((link) => {
             const Icon = link.icon;
-            const active = pathname === link.href || pathname.startsWith(link.href + "/");
+            const active =
+              pathname === link.href || pathname.startsWith(link.href + "/");
+            const isHoly = (link as { isHoly?: boolean }).isHoly;
             return (
               <Link
                 key={link.href}
@@ -59,7 +83,9 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
                 className={cn(
                   "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
                   active
-                    ? "bg-accent-subtle text-accent"
+                    ? isHoly
+                      ? "bg-holy-subtle text-holy"
+                      : "bg-accent-subtle text-accent"
                     : "text-fg-muted hover:text-fg hover:bg-bg-hover"
                 )}
               >
@@ -96,7 +122,9 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
             Configuración
           </Link>
           <div className="px-3 py-2 mt-2">
-            <p className="text-xs text-fg-subtle truncate">{user.name || user.email}</p>
+            <p className="text-xs text-fg-subtle truncate">
+              {user.name || user.email}
+            </p>
           </div>
           <button
             onClick={handleLogout}
@@ -126,9 +154,10 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
       {/* Bottom nav mobile */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 bg-bg-elevated border-t border-border z-40 safe-bottom">
         <div className="grid grid-cols-5 h-16">
-          {links.slice(0, 5).map((link) => {
+          {mobileLinks.map((link) => {
             const Icon = link.icon;
-            const active = pathname === link.href || pathname.startsWith(link.href + "/");
+            const active =
+              pathname === link.href || pathname.startsWith(link.href + "/");
             return (
               <Link
                 key={link.href}

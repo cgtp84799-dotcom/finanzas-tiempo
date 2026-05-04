@@ -14,6 +14,9 @@ export type MemoryCategory =
 
 export type MemorySource = "extracted" | "user_set" | "inferred";
 
+export type AllocationType = "tithe" | "needs" | "wants" | "savings" | "custom";
+export type TitheBase = "gross" | "net";
+
 export interface Profile {
   id: string;
   email: string | null;
@@ -21,6 +24,12 @@ export interface Profile {
   currency: string;
   monthly_salary: number;
   timezone: string;
+  budget_rule_id: string | null;
+  tithe_enabled: boolean;
+  tithe_percentage: number;
+  tithe_base: TitheBase;
+  church_name: string | null;
+  onboarding_completed: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -128,6 +137,40 @@ export interface UserMemory {
   confidence: number;
   is_pinned: boolean;
   last_used_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BudgetAllocation {
+  key: string;
+  label: string;
+  percent: number;
+  color: string;
+  icon: string;
+  type: AllocationType;
+  categories?: string[];
+}
+
+export interface BudgetRule {
+  id: string;
+  user_id: string;
+  name: string;
+  is_active: boolean;
+  allocations: BudgetAllocation[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TithePayment {
+  id: string;
+  user_id: string;
+  month: string;
+  due_amount: number;
+  paid_amount: number;
+  paid_to: string | null;
+  payment_date: string | null;
+  notes: string | null;
+  is_complete: boolean;
   created_at: string;
   updated_at: string;
 }

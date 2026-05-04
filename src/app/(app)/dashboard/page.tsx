@@ -8,8 +8,11 @@ import {
   ArrowRight,
   MessageSquare,
   Plus,
+  Church,
+  PieChart,
 } from "lucide-react";
-import type { Transaction, Task, Event, Goal } from "@/types";
+import type { Transaction, Task, Event, Goal, BudgetRule } from "@/types";
+import { computeAllocationProgress } from "@/lib/budget/templates";
 
 export default async function DashboardPage() {
   const supabase = createClient();
@@ -20,7 +23,9 @@ export default async function DashboardPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("currency, full_name, monthly_salary")
+    .select(
+      "currency, full_name, monthly_salary, tithe_enabled, tithe_percentage, budget_rule_id"
+    )
     .eq("id", user.id)
     .single();
 
@@ -71,11 +76,43 @@ export default async function DashboardPage() {
     .order("deadline", { ascending: true })
     .limit(3);
 
+  // Sprint 2: budget + diezmo
+  const { data: activeRule } = await supabase
+    .from("budget_rules")
+    .select("*")
+    .eq("user_id", user.id)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  const monthIso = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-01`;
+  const { data: tithe } = profile?.tithe_enabled
+    ? await supabase
+        .from("tithe_payments")
+        .select("due_amount, paid_amount, is_complete")
+        .eq("user_id", user.id)
+        .eq("month", monthIso)
+        .maybeSingle()
+    : { data: null };
+
+  let budgetProgress: ReturnType<typeof computeAllocationProgress> = [];
+  if (activeRule && salary > 0) {
+    const spendingByCategory: Record<string, number> = {};
+    for (const t of transactions.filter((t) => t.type === "expense")) {
+      const cat = (t as Transaction & { category?: { name: string } | null }).category;
+      if (cat?.name) {
+        spendingByCategory[cat.name] = (spendingByCategory[cat.name] || 0) + Number(t.amount);
+      }
+    }
+    budgetProgress = computeAllocationProgress(
+      activeRule as BudgetRule,
+      salary,
+      spendingByCategory,
+      tithe ? { due: Number(tithe.due_amount), paid: Number(tithe.paid_amount) } : null
+    );
+  }
+
   const greeting = getGreeting();
   const firstName = profile?.full_name?.split(" ")[0] || "tú";
-
-  // Cuánto del salario llevas gastado (solo si hay salario seteado)
-  const salaryUsedPct = salary > 0 ? Math.round((expense / salary) * 100) : null;
   const today = new Date();
   const monthDays = monthEnd.getDate();
   const dayOfMonth = today.getDate();
@@ -83,7 +120,6 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Header */}
       <div className="flex items-end justify-between">
         <div>
           <p className="text-sm text-fg-muted">{greeting}</p>
@@ -97,43 +133,6 @@ export default async function DashboardPage() {
         </Link>
       </div>
 
-      {/* Pulso del mes (solo si hay salario) */}
-      {salaryUsedPct !== null && (
-        <section className="card p-5">
-          <div className="flex items-center justify-between text-sm mb-2">
-            <span className="text-fg-muted">Llevas del salario</span>
-            <span className="tabular-nums font-medium">
-              {salaryUsedPct}% gastado · {monthProgressPct}% del mes
-            </span>
-          </div>
-          <div className="h-2 bg-bg-subtle rounded-full overflow-hidden relative">
-            <div
-              className={`h-full transition-all ${
-                salaryUsedPct > monthProgressPct + 10
-                  ? "bg-warning"
-                  : salaryUsedPct > 100
-                  ? "bg-danger"
-                  : "bg-accent"
-              }`}
-              style={{ width: `${Math.min(salaryUsedPct, 100)}%` }}
-            />
-            {/* Marca de "donde deberías ir" */}
-            <div
-              className="absolute top-0 bottom-0 w-px bg-fg-muted/40"
-              style={{ left: `${monthProgressPct}%` }}
-            />
-          </div>
-          <p className="text-xs text-fg-subtle mt-2">
-            {salaryUsedPct > monthProgressPct + 10
-              ? "Vas más rápido que el mes — ojo con el ritmo."
-              : salaryUsedPct < monthProgressPct - 10
-              ? "Vas con margen frente al mes."
-              : "Vas en línea con el mes."}
-          </p>
-        </section>
-      )}
-
-      {/* Cards de finanzas */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard
           label="Balance del mes"
@@ -155,7 +154,112 @@ export default async function DashboardPage() {
         />
       </div>
 
-      {/* Grid de info */}
+      {profile?.tithe_enabled && (
+        <Link
+          href="/diezmo"
+          className="card p-5 block bg-gradient-to-br from-holy-subtle to-transparent hover:border-holy/40 transition-colors"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-holy/20 flex items-center justify-center text-holy">
+                <Church className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-xs text-fg-muted">Diezmo del mes</p>
+                <p className="font-semibold tabular-nums">
+                  {formatMoney(Number(tithe?.paid_amount || 0), currency)}{" "}
+                  <span className="text-fg-subtle text-sm">
+                    / {formatMoney(Number(tithe?.due_amount || 0), currency)}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {tithe?.is_complete && (
+                <span className="text-xs px-2 py-1 rounded-full bg-success/10 text-success">
+                  Entregado
+                </span>
+              )}
+              <ArrowRight className="w-4 h-4 text-fg-muted" />
+            </div>
+          </div>
+        </Link>
+      )}
+
+      {activeRule && salary > 0 && budgetProgress.length > 0 && (
+        <section className="card p-5">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <PieChart className="w-4 h-4 text-accent" />
+              <h2 className="font-semibold">{(activeRule as BudgetRule).name}</h2>
+            </div>
+            <Link
+              href="/presupuesto"
+              className="text-xs text-fg-muted hover:text-fg flex items-center gap-1"
+            >
+              Detalle <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+
+          <div className="space-y-2">
+            {budgetProgress.slice(0, 4).map((p) => (
+              <div key={p.allocation.key}>
+                <div className="flex items-center justify-between text-sm mb-1">
+                  <span className="flex items-center gap-2">
+                    <span>{p.allocation.icon}</span>
+                    <span className="text-fg-muted">{p.allocation.label}</span>
+                  </span>
+                  <span className="tabular-nums text-xs text-fg-muted">
+                    {Math.round(p.pct)}%
+                  </span>
+                </div>
+                <div className="h-1.5 bg-bg-subtle rounded-full overflow-hidden">
+                  <div
+                    className="h-full transition-all duration-500"
+                    style={{
+                      width: `${Math.min(p.pct, 100)}%`,
+                      backgroundColor:
+                        p.pct > 100
+                          ? "#e5484d"
+                          : p.pct > monthProgressPct + 10
+                          ? "#f5a623"
+                          : p.allocation.color,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {salary > 0 && !activeRule && (
+        <section className="card p-5">
+          <div className="flex items-center justify-between text-sm mb-2">
+            <span className="text-fg-muted">Llevas del salario</span>
+            <span className="tabular-nums font-medium">
+              {Math.round((expense / salary) * 100)}% gastado · {monthProgressPct}% del mes
+            </span>
+          </div>
+          <div className="h-2 bg-bg-subtle rounded-full overflow-hidden relative">
+            <div
+              className="h-full bg-accent transition-all"
+              style={{ width: `${Math.min((expense / salary) * 100, 100)}%` }}
+            />
+            <div
+              className="absolute top-0 bottom-0 w-px bg-fg-muted/40"
+              style={{ left: `${monthProgressPct}%` }}
+            />
+          </div>
+          <Link
+            href="/presupuesto"
+            className="text-xs text-accent mt-2 inline-flex items-center gap-1"
+          >
+            Configura tu presupuesto <ArrowRight className="w-3 h-3" />
+          </Link>
+        </section>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <section className="card p-5">
           <div className="flex items-center justify-between mb-4">
@@ -200,7 +304,7 @@ export default async function DashboardPage() {
           {!goals || goals.length === 0 ? (
             <EmptyState
               text="Aún sin metas"
-              hint='Dile a Mayordomo: "quiero ahorrar 5 millones para diciembre"'
+              hint='Dile a Mayordomo: "quiero ahorrar 5 millones"'
             />
           ) : (
             <div className="space-y-3">
@@ -212,7 +316,6 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      {/* Movimientos recientes */}
       <section className="card p-5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold">Movimientos recientes</h2>
@@ -311,7 +414,6 @@ function TaskRow({ task }: { task: Task }) {
     high: "text-warning",
     urgent: "text-danger",
   }[task.priority];
-
   return (
     <div className="flex items-center gap-3 py-2">
       <div className={`w-1.5 h-1.5 rounded-full ${priorityColor.replace("text-", "bg-")}`} />

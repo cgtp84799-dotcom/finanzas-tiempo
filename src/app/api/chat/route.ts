@@ -13,7 +13,9 @@ import {
   shouldUpdateSummary,
   updateConversationSummary,
 } from "@/lib/memory/conversation-summary";
-import type { MemoryCategory } from "@/types";
+import { computeAllocationProgress } from "@/lib/budget/templates";
+import { getCurrentMonthTithe, markTithePaid } from "@/lib/tithe";
+import type { MemoryCategory, BudgetRule } from "@/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -23,9 +25,6 @@ interface ChatRequest {
   conversation_id?: string;
 }
 
-// ============================================================
-// POST /api/chat - streaming
-// ============================================================
 export async function POST(req: NextRequest) {
   const supabase = createClient();
   const {
@@ -56,7 +55,6 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // 1) Conversación activa (la última con actividad <24h, o nueva)
   let conversationId = body.conversation_id;
   if (!conversationId) {
     const { data: convId, error: convErr } = await supabase.rpc(
@@ -64,7 +62,6 @@ export async function POST(req: NextRequest) {
       { p_user_id: user.id }
     );
     if (convErr || !convId) {
-      console.error("Error creando conversación:", convErr);
       return new Response(JSON.stringify({ error: "No pude iniciar la conversación" }), {
         status: 500,
         headers: { "Content-Type": "application/json" },
@@ -73,7 +70,6 @@ export async function POST(req: NextRequest) {
     conversationId = convId as string;
   }
 
-  // 2) Guardar mensaje del usuario
   await supabase.from("chat_messages").insert({
     user_id: user.id,
     conversation_id: conversationId,
@@ -81,26 +77,95 @@ export async function POST(req: NextRequest) {
     content: message,
   });
 
-  // 3) Cargar perfil + memorias + contexto de la conversación
-  const [{ data: profile }, memoryBlock, convContext, { data: categories }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("currency, full_name, timezone, monthly_salary")
-        .eq("id", user.id)
-        .single(),
-      loadMemoryContext(supabase, user.id),
-      loadConversationContext(supabase, conversationId),
-      supabase
-        .from("categories")
-        .select("id, name, type")
-        .eq("user_id", user.id),
-    ]);
+  const [
+    { data: profile },
+    memoryBlock,
+    convContext,
+    { data: categories },
+    { data: activeRule },
+    titheCurrent,
+    { data: monthTxs },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select(
+        "currency, full_name, timezone, monthly_salary, tithe_enabled, tithe_percentage, tithe_base, church_name, budget_rule_id"
+      )
+      .eq("id", user.id)
+      .single(),
+    loadMemoryContext(supabase, user.id),
+    loadConversationContext(supabase, conversationId),
+    supabase.from("categories").select("id, name, type").eq("user_id", user.id),
+    supabase
+      .from("budget_rules")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("is_active", true)
+      .maybeSingle(),
+    getCurrentMonthTithe(supabase, user.id),
+    supabase
+      .from("transactions")
+      .select("amount, type, category:categories(name)")
+      .eq("user_id", user.id)
+      .gte("date", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString())
+      .eq("type", "expense"),
+  ]);
 
   const now = new Date();
   const tz = profile?.timezone || "America/Bogota";
-  const todayIso = now.toLocaleString("es-CO", { timeZone: tz, dateStyle: "full", timeStyle: "short" });
-  const monthLabel = now.toLocaleString("es-CO", { timeZone: tz, month: "long", year: "numeric" });
+  const todayIso = now.toLocaleString("es-CO", {
+    timeZone: tz,
+    dateStyle: "full",
+    timeStyle: "short",
+  });
+  const monthLabel = now.toLocaleString("es-CO", {
+    timeZone: tz,
+    month: "long",
+    year: "numeric",
+  });
+
+  // Construir resumen de presupuesto y diezmo para el prompt
+  const spendingByCategory: Record<string, number> = {};
+  for (const tx of (monthTxs || []) as Array<{
+    amount: number;
+    category: { name: string } | { name: string }[] | null;
+  }>) {
+    const cat = tx.category;
+    const name = Array.isArray(cat) ? cat[0]?.name : cat?.name;
+    if (!name) continue;
+    spendingByCategory[name] = (spendingByCategory[name] || 0) + Number(tx.amount);
+  }
+
+  let budgetSummary: string | null = null;
+  if (activeRule && profile?.monthly_salary) {
+    const progress = computeAllocationProgress(
+      activeRule as BudgetRule,
+      Number(profile.monthly_salary),
+      spendingByCategory,
+      titheCurrent
+        ? { due: titheCurrent.due_amount, paid: titheCurrent.paid_amount }
+        : null
+    );
+    const lines = progress.map(
+      (p) =>
+        `  - ${p.allocation.label}: ${formatPesos(p.spent)} / ${formatPesos(
+          p.budget
+        )} (${Math.round(p.pct)}%)`
+    );
+    budgetSummary = `Regla: ${(activeRule as BudgetRule).name}\n${lines.join("\n")}`;
+  }
+
+  let titheSummary: string | null = null;
+  if (profile?.tithe_enabled) {
+    const due = titheCurrent?.due_amount || 0;
+    const paid = titheCurrent?.paid_amount || 0;
+    const pct = profile.tithe_percentage || 10;
+    const base = profile.tithe_base === "net" ? "neto" : "bruto";
+    const church = profile.church_name ? ` (${profile.church_name})` : "";
+    titheSummary = `${pct}% del ${base}${church}. Mes en curso: debe ${formatPesos(
+      due
+    )}, entregado ${formatPesos(paid)}, restante ${formatPesos(Math.max(0, due - paid))}.`;
+  }
 
   const systemPrompt = buildSystemPrompt({
     fullName: profile?.full_name || null,
@@ -110,20 +175,26 @@ export async function POST(req: NextRequest) {
     memoryBlock,
     todayIso,
     monthLabel,
+    budgetSummary,
+    titheSummary,
   });
 
-  // Sumar el resumen de la conversación si existe
   let extraContext = "";
   if (convContext.summary) {
-    extraContext += `\n\nRESUMEN DE LO QUE LLEVAMOS HABLANDO EN ESTA CONVERSACIÓN:\n${convContext.summary}`;
+    extraContext += `\n\nRESUMEN DE LO QUE LLEVAMOS HABLANDO:\n${convContext.summary}`;
   }
   if (categories && categories.length > 0) {
-    const expCats = categories.filter((c) => c.type === "expense").map((c) => c.name).join(", ");
-    const incCats = categories.filter((c) => c.type === "income").map((c) => c.name).join(", ");
+    const expCats = categories
+      .filter((c) => c.type === "expense")
+      .map((c) => c.name)
+      .join(", ");
+    const incCats = categories
+      .filter((c) => c.type === "income")
+      .map((c) => c.name)
+      .join(", ");
     extraContext += `\n\nCATEGORÍAS QUE YA EXISTEN:\n  Gastos: ${expCats}\n  Ingresos: ${incCats}`;
   }
 
-  // 4) Crear el modelo con system instruction (incluye memoria fresca)
   const model = gemini.getGenerativeModel({
     model: MODEL_NAME,
     tools: [{ functionDeclarations: tools }],
@@ -136,7 +207,6 @@ export async function POST(req: NextRequest) {
     })),
   });
 
-  // 5) Stream con manejo de function calls
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -146,22 +216,18 @@ export async function POST(req: NextRequest) {
         );
       };
 
-      // Helper para guardar la respuesta final
       let fullReply = "";
       const toolsUsed: Array<{ name: string; result: unknown }> = [];
 
       try {
         send("meta", { conversation_id: conversationId });
 
-        // Vuelta 1: mandamos el mensaje del usuario
         let result = await chat.sendMessage(message);
 
-        // Loop de function calls (máx 5 vueltas para evitar bucles)
         for (let i = 0; i < 5; i++) {
           const calls = result.response.functionCalls();
           if (!calls || calls.length === 0) break;
 
-          // Ejecutar todas las funciones en paralelo
           const fnResponses = await Promise.all(
             calls.map(async (call) => {
               const fnResult = await executeFn(
@@ -181,19 +247,12 @@ export async function POST(req: NextRequest) {
             })
           );
 
-          // Mandar respuestas de función a Gemini para que continúe
           result = await chat.sendMessage(fnResponses);
         }
 
-        // 6) Streaming final del texto de respuesta
-        // Como ya tenemos la respuesta final del loop, la simulamos en chunks
-        // pero es la única manera limpia con function calling.
-        // Si quieres true streaming, puede hacerse con sendMessageStream una vez
-        // ya no haya function calls; lo dejamos como mejora futura.
         const finalText = result.response.text() || "Listo.";
         fullReply = finalText;
 
-        // Streamear en chunks pequeños para feel responsivo
         const words = finalText.split(/(\s+)/);
         for (const w of words) {
           send("delta", { text: w });
@@ -202,7 +261,6 @@ export async function POST(req: NextRequest) {
 
         send("done", { reply: finalText });
 
-        // 7) Guardar respuesta del asistente
         await supabase.from("chat_messages").insert({
           user_id: user.id,
           conversation_id: conversationId,
@@ -211,13 +269,9 @@ export async function POST(req: NextRequest) {
           metadata: toolsUsed.length > 0 ? { tools: toolsUsed } : null,
         });
 
-        // 8) Tareas en background: extraer memorias y actualizar resumen
-        // No bloqueamos la respuesta al usuario
         Promise.resolve().then(async () => {
           try {
-            // Recargar contexto fresco para incluir el último intercambio
             const fresh = await loadConversationContext(supabase, conversationId!);
-
             if (shouldExtractMemories(fresh.totalMessages)) {
               const recent = fresh.recentMessages.map((m) => ({
                 role: m.role,
@@ -225,7 +279,6 @@ export async function POST(req: NextRequest) {
               }));
               await extractAndSaveMemories(supabase, user.id, recent);
             }
-
             if (shouldUpdateSummary(fresh.totalMessages)) {
               await updateConversationSummary(supabase, conversationId!);
             }
@@ -236,8 +289,7 @@ export async function POST(req: NextRequest) {
       } catch (err) {
         console.error("Error en /api/chat:", err);
         send("error", {
-          message:
-            err instanceof Error ? err.message : "Error procesando el mensaje",
+          message: err instanceof Error ? err.message : "Error procesando el mensaje",
         });
       } finally {
         controller.close();
@@ -255,7 +307,7 @@ export async function POST(req: NextRequest) {
 }
 
 // ============================================================
-// EJECUTORES DE LAS HERRAMIENTAS
+// EJECUTORES (Sprint 1 + Sprint 2)
 // ============================================================
 type SBClient = ReturnType<typeof createClient>;
 
@@ -291,6 +343,14 @@ async function executeFn(
         return await consultarAgenda(args, userId, supabase);
       case "registrar_memoria":
         return await registrarMemoria(args, userId, supabase);
+      case "consultar_presupuesto":
+        return await consultarPresupuesto(args, userId, supabase);
+      case "consultar_diezmo":
+        return await consultarDiezmo(args, userId, supabase);
+      case "marcar_diezmo_pagado":
+        return await marcarDiezmoPagado(args, userId, supabase);
+      case "configurar_diezmo":
+        return await configurarDiezmo(args, userId, supabase);
       default:
         return { ok: false, error: `Función desconocida: ${name}` };
     }
@@ -300,7 +360,6 @@ async function executeFn(
   }
 }
 
-// ----- Categorías: helper para crear si no existe -----
 async function ensureCategory(
   supabase: SBClient,
   userId: string,
@@ -308,10 +367,8 @@ async function ensureCategory(
   type: "expense" | "income"
 ): Promise<{ id: string; name: string; created: boolean } | null> {
   if (!categoryName?.trim()) return null;
-
   const cleanName = categoryName.trim();
 
-  // Buscar existente (case-insensitive)
   const { data: existing } = await supabase
     .from("categories")
     .select("id, name")
@@ -323,25 +380,14 @@ async function ensureCategory(
 
   if (existing) return { id: existing.id, name: existing.name, created: false };
 
-  // Crear nueva con icono y color basados en el nombre
   const { icon, color } = guessCategoryStyle(cleanName, type);
   const { data: created, error } = await supabase
     .from("categories")
-    .insert({
-      user_id: userId,
-      name: cleanName,
-      type,
-      icon,
-      color,
-    })
+    .insert({ user_id: userId, name: cleanName, type, icon, color })
     .select("id, name")
     .single();
 
-  if (error || !created) {
-    console.error("No pude crear categoría:", error);
-    return null;
-  }
-
+  if (error || !created) return null;
   return { id: created.id, name: created.name, created: true };
 }
 
@@ -350,12 +396,12 @@ function guessCategoryStyle(
   type: "expense" | "income"
 ): { icon: string; color: string } {
   const n = name.toLowerCase();
-  // Mapeo común
   const map: Array<{ keys: string[]; icon: string; color: string }> = [
     { keys: ["mercado", "super", "supermercado", "compras"], icon: "🛒", color: "#3ecf8e" },
     { keys: ["comida", "restaurante", "almuerzo", "cena", "desayuno", "café"], icon: "🍔", color: "#f5a623" },
     { keys: ["transporte", "uber", "gasolina", "taxi", "bus", "metro"], icon: "🚗", color: "#3ecf8e" },
-    { keys: ["hogar", "casa", "arriendo", "renta", "servicios"], icon: "🏠", color: "#7c5cff" },
+    { keys: ["hogar", "casa", "arriendo", "renta"], icon: "🏠", color: "#7c5cff" },
+    { keys: ["servicios", "luz", "agua", "gas", "internet"], icon: "💡", color: "#06b6d4" },
     { keys: ["salud", "medicina", "doctor", "farmacia"], icon: "💊", color: "#06b6d4" },
     { keys: ["educación", "estudio", "curso", "libro"], icon: "📚", color: "#8b5cf6" },
     { keys: ["entretenimiento", "cine", "netflix", "spotify", "juego"], icon: "🎬", color: "#ef4444" },
@@ -367,7 +413,6 @@ function guessCategoryStyle(
     { keys: ["salario", "sueldo", "nómina"], icon: "💼", color: "#3ecf8e" },
     { keys: ["freelance", "extra", "proyecto"], icon: "💻", color: "#7c5cff" },
   ];
-
   for (const m of map) {
     if (m.keys.some((k) => n.includes(k))) return { icon: m.icon, color: m.color };
   }
@@ -376,7 +421,6 @@ function guessCategoryStyle(
     : { icon: "💸", color: "#7c5cff" };
 }
 
-// ----- registrar transacción -----
 async function registrarTransaccion(
   type: "expense" | "income",
   args: Record<string, unknown>,
@@ -384,15 +428,12 @@ async function registrarTransaccion(
   supabase: SBClient
 ) {
   const amount = Number(args.amount);
-  if (!amount || amount <= 0) {
-    return { ok: false, error: "Monto inválido" };
-  }
+  if (!amount || amount <= 0) return { ok: false, error: "Monto inválido" };
+
   const description = (args.description as string) || "";
   const categoryName =
-    (args.category as string) ||
-    (type === "expense" ? "Otros gastos" : "Otros ingresos");
+    (args.category as string) || (type === "expense" ? "Otros gastos" : "Otros ingresos");
   const date = parseDate(args.date as string | undefined);
-
   const cat = await ensureCategory(supabase, userId, categoryName, type);
 
   const { data, error } = await supabase
@@ -410,16 +451,34 @@ async function registrarTransaccion(
     .single();
 
   if (error) return { ok: false, error: error.message };
+
+  let titheInfo: { due: number; paid: number; pct: number } | null = null;
+  if (type === "income") {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("tithe_enabled, tithe_percentage")
+      .eq("id", userId)
+      .single();
+    if (profile?.tithe_enabled) {
+      const tithe = await getCurrentMonthTithe(supabase, userId);
+      titheInfo = {
+        due: tithe?.due_amount || 0,
+        paid: tithe?.paid_amount || 0,
+        pct: profile.tithe_percentage || 10,
+      };
+    }
+  }
+
   return {
     ok: true,
     transaction_id: data.id,
     amount,
     category: cat?.name || categoryName,
     category_created: cat?.created || false,
+    tithe: titheInfo,
   };
 }
 
-// ----- actualizar transacción -----
 async function actualizarTransaccion(
   args: Record<string, unknown>,
   userId: string,
@@ -433,7 +492,6 @@ async function actualizarTransaccion(
   if (args.description !== undefined) updates.description = args.description;
   if (args.date !== undefined) updates.date = parseDate(args.date as string).toISOString();
 
-  // Si cambian categoría, hay que resolverla
   if (args.category) {
     const { data: tx } = await supabase
       .from("transactions")
@@ -464,7 +522,6 @@ async function actualizarTransaccion(
   return { ok: true, transaction_id: data.id, updated: Object.keys(updates) };
 }
 
-// ----- eliminar transacción -----
 async function eliminarTransaccion(
   args: Record<string, unknown>,
   userId: string,
@@ -485,7 +542,6 @@ async function eliminarTransaccion(
   return { ok: true, deleted: data };
 }
 
-// ----- buscar transacciones -----
 async function buscarTransacciones(
   args: Record<string, unknown>,
   userId: string,
@@ -516,11 +572,13 @@ async function buscarTransacciones(
 
   let results = data || [];
   if (cat) {
-    results = results.filter((r: { category?: { name?: string } | { name?: string }[] | null }) => {
-      const c = r.category;
-      const name = Array.isArray(c) ? c[0]?.name : c?.name;
-      return name?.toLowerCase().includes(cat.toLowerCase());
-    });
+    results = results.filter(
+      (r: { category?: { name?: string } | { name?: string }[] | null }) => {
+        const c = r.category;
+        const name = Array.isArray(c) ? c[0]?.name : c?.name;
+        return name?.toLowerCase().includes(cat.toLowerCase());
+      }
+    );
   }
 
   return {
@@ -532,17 +590,14 @@ async function buscarTransacciones(
       amount: r.amount,
       description: r.description,
       date: r.date,
-      category: Array.isArray(r.category) ? r.category[0]?.name : (r.category as { name?: string } | null)?.name,
+      category: Array.isArray(r.category)
+        ? r.category[0]?.name
+        : (r.category as { name?: string } | null)?.name,
     })),
   };
 }
 
-// ----- crear tarea -----
-async function crearTarea(
-  args: Record<string, unknown>,
-  userId: string,
-  supabase: SBClient
-) {
+async function crearTarea(args: Record<string, unknown>, userId: string, supabase: SBClient) {
   const { data, error } = await supabase
     .from("tasks")
     .insert({
@@ -556,19 +611,12 @@ async function crearTarea(
     })
     .select()
     .single();
-
   if (error) return { ok: false, error: error.message };
   return { ok: true, task_id: data.id, title: data.title };
 }
 
-// ----- completar tarea -----
-async function completarTarea(
-  args: Record<string, unknown>,
-  userId: string,
-  supabase: SBClient
-) {
+async function completarTarea(args: Record<string, unknown>, userId: string, supabase: SBClient) {
   let id = args.task_id as string | undefined;
-
   if (!id && args.title_search) {
     const { data: found } = await supabase
       .from("tasks")
@@ -581,7 +629,6 @@ async function completarTarea(
       .maybeSingle();
     id = found?.id;
   }
-
   if (!id) return { ok: false, error: "No encontré la tarea" };
 
   const { data, error } = await supabase
@@ -591,20 +638,13 @@ async function completarTarea(
     .eq("user_id", userId)
     .select()
     .single();
-
   if (error) return { ok: false, error: error.message };
   return { ok: true, task_id: data.id, title: data.title };
 }
 
-// ----- crear evento -----
-async function crearEvento(
-  args: Record<string, unknown>,
-  userId: string,
-  supabase: SBClient
-) {
+async function crearEvento(args: Record<string, unknown>, userId: string, supabase: SBClient) {
   const start = parseDate(args.start_time as string);
   const end = parseDate(args.end_time as string);
-
   const { data, error } = await supabase
     .from("events")
     .insert({
@@ -619,17 +659,11 @@ async function crearEvento(
     })
     .select()
     .single();
-
   if (error) return { ok: false, error: error.message };
   return { ok: true, event_id: data.id, title: data.title };
 }
 
-// ----- crear meta -----
-async function crearMeta(
-  args: Record<string, unknown>,
-  userId: string,
-  supabase: SBClient
-) {
+async function crearMeta(args: Record<string, unknown>, userId: string, supabase: SBClient) {
   const { data, error } = await supabase
     .from("goals")
     .insert({
@@ -641,19 +675,16 @@ async function crearMeta(
     })
     .select()
     .single();
-
   if (error) return { ok: false, error: error.message };
   return { ok: true, goal_id: data.id, name: data.name };
 }
 
-// ----- consultar finanzas -----
 async function consultarFinanzas(
   args: Record<string, unknown>,
   userId: string,
   supabase: SBClient
 ) {
   const period = (args.period as string) || "month";
-  const type = (args.type as string) || "all";
   const filterCategory = args.category as string | undefined;
 
   const now = new Date();
@@ -665,9 +696,9 @@ async function consultarFinanzas(
       ({ start, end } = getDayRange(now));
       break;
     case "yesterday": {
-      const yesterday = new Date(now);
-      yesterday.setDate(now.getDate() - 1);
-      ({ start, end } = getDayRange(yesterday));
+      const y = new Date(now);
+      y.setDate(now.getDate() - 1);
+      ({ start, end } = getDayRange(y));
       break;
     }
     case "week":
@@ -681,8 +712,8 @@ async function consultarFinanzas(
       end = now;
       break;
     case "last_month": {
-      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      ({ start, end } = getMonthRange(lastMonth));
+      const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      ({ start, end } = getMonthRange(lm));
       break;
     }
     case "year":
@@ -694,7 +725,7 @@ async function consultarFinanzas(
       ({ start, end } = getMonthRange(now));
   }
 
-  let query = supabase
+  const { data: txs } = await supabase
     .from("transactions")
     .select("type, amount, description, date, category:categories(name)")
     .eq("user_id", userId)
@@ -702,15 +733,15 @@ async function consultarFinanzas(
     .lte("date", end.toISOString())
     .order("date", { ascending: false });
 
-  const { data: txs } = await query;
   let transactions = txs || [];
-
   if (filterCategory) {
-    transactions = transactions.filter((t: { category?: { name?: string } | { name?: string }[] | null }) => {
-      const c = t.category;
-      const name = Array.isArray(c) ? c[0]?.name : c?.name;
-      return name?.toLowerCase().includes(filterCategory.toLowerCase());
-    });
+    transactions = transactions.filter(
+      (t: { category?: { name?: string } | { name?: string }[] | null }) => {
+        const c = t.category;
+        const name = Array.isArray(c) ? c[0]?.name : c?.name;
+        return name?.toLowerCase().includes(filterCategory.toLowerCase());
+      }
+    );
   }
 
   const incomes = transactions.filter((t) => t.type === "income");
@@ -728,15 +759,11 @@ async function consultarFinanzas(
     byCategory[catName] = (byCategory[catName] || 0) + Number(t.amount);
   }
 
-  // Días transcurridos del periodo (útil para "vas en X% del mes")
   const daysElapsed = Math.max(
     1,
     Math.ceil((Math.min(now.getTime(), end.getTime()) - start.getTime()) / 86400000)
   );
-  const daysTotal = Math.max(
-    1,
-    Math.ceil((end.getTime() - start.getTime()) / 86400000)
-  );
+  const daysTotal = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / 86400000));
 
   return {
     ok: true,
@@ -745,7 +772,6 @@ async function consultarFinanzas(
     period_end: end.toISOString(),
     days_elapsed: daysElapsed,
     days_total: daysTotal,
-    type,
     total_income: totalIncome,
     total_expense: totalExpense,
     balance: totalIncome - totalExpense,
@@ -760,12 +786,7 @@ async function consultarFinanzas(
   };
 }
 
-// ----- consultar agenda -----
-async function consultarAgenda(
-  args: Record<string, unknown>,
-  userId: string,
-  supabase: SBClient
-) {
+async function consultarAgenda(args: Record<string, unknown>, userId: string, supabase: SBClient) {
   const period = (args.period as string) || "today";
   const include = (args.include as string) || "all";
 
@@ -774,9 +795,9 @@ async function consultarAgenda(
   let end: Date;
 
   if (period === "tomorrow") {
-    const tomorrow = new Date(now);
-    tomorrow.setDate(now.getDate() + 1);
-    ({ start, end } = getDayRange(tomorrow));
+    const t = new Date(now);
+    t.setDate(now.getDate() + 1);
+    ({ start, end } = getDayRange(t));
   } else if (period === "week") {
     start = now;
     end = new Date(now);
@@ -812,7 +833,6 @@ async function consultarAgenda(
   return result;
 }
 
-// ----- registrar memoria -----
 async function registrarMemoria(
   args: Record<string, unknown>,
   userId: string,
@@ -820,8 +840,7 @@ async function registrarMemoria(
 ) {
   const category = args.category as MemoryCategory;
   const fact = args.fact as string;
-
-  const validCategories: MemoryCategory[] = [
+  const valid: MemoryCategory[] = [
     "identity",
     "financial",
     "preferences",
@@ -830,16 +849,240 @@ async function registrarMemoria(
     "relationships",
     "faith",
   ];
-
-  if (!validCategories.includes(category)) {
-    return { ok: false, error: `Categoría inválida: ${category}` };
-  }
-  if (!fact || fact.length < 5) {
-    return { ok: false, error: "Hecho muy corto" };
-  }
+  if (!valid.includes(category)) return { ok: false, error: `Categoría inválida` };
+  if (!fact || fact.length < 5) return { ok: false, error: "Hecho muy corto" };
 
   const result = await saveMemory(supabase, userId, category, fact, "user_set");
   return result;
+}
+
+// ===== Sprint 2 =====
+async function consultarPresupuesto(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  const filter = (args.allocation as string)?.toLowerCase();
+
+  const [{ data: profile }, { data: rule }, titheCurrent] = await Promise.all([
+    supabase.from("profiles").select("monthly_salary").eq("id", userId).single(),
+    supabase
+      .from("budget_rules")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("is_active", true)
+      .maybeSingle(),
+    getCurrentMonthTithe(supabase, userId),
+  ]);
+
+  if (!rule) {
+    return { ok: false, error: "No hay regla de presupuesto activa", has_rule: false };
+  }
+  if (!profile?.monthly_salary) {
+    return {
+      ok: false,
+      error: "El usuario no ha configurado su salario mensual",
+      has_salary: false,
+    };
+  }
+
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const { data: txs } = await supabase
+    .from("transactions")
+    .select("amount, category:categories(name)")
+    .eq("user_id", userId)
+    .eq("type", "expense")
+    .gte("date", monthStart.toISOString());
+
+  const spendingByCategory: Record<string, number> = {};
+  for (const t of (txs || []) as Array<{
+    amount: number;
+    category: { name: string } | { name: string }[] | null;
+  }>) {
+    const cat = t.category;
+    const name = Array.isArray(cat) ? cat[0]?.name : cat?.name;
+    if (!name) continue;
+    spendingByCategory[name] = (spendingByCategory[name] || 0) + Number(t.amount);
+  }
+
+  const progress = computeAllocationProgress(
+    rule as BudgetRule,
+    Number(profile.monthly_salary),
+    spendingByCategory,
+    titheCurrent ? { due: titheCurrent.due_amount, paid: titheCurrent.paid_amount } : null
+  );
+
+  let filtered = progress;
+  if (filter) {
+    filtered = progress.filter((p) => p.allocation.label.toLowerCase().includes(filter));
+  }
+
+  return {
+    ok: true,
+    rule_name: (rule as BudgetRule).name,
+    allocations: filtered.map((p) => ({
+      label: p.allocation.label,
+      type: p.allocation.type,
+      percent_of_income: p.allocation.percent,
+      budget: Math.round(p.budget),
+      spent: Math.round(p.spent),
+      remaining: Math.round(p.remaining),
+      pct_used: Math.round(p.pct),
+    })),
+  };
+}
+
+async function consultarDiezmo(args: Record<string, unknown>, userId: string, supabase: SBClient) {
+  const scope = (args.scope as string) || "current_month";
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("tithe_enabled, tithe_percentage, tithe_base, church_name")
+    .eq("id", userId)
+    .single();
+
+  if (!profile?.tithe_enabled) {
+    return { ok: true, enabled: false, message: "El diezmo no está activo." };
+  }
+
+  if (scope === "year") {
+    const year = new Date().getFullYear();
+    const start = `${year}-01-01`;
+    const { data: payments } = await supabase
+      .from("tithe_payments")
+      .select("*")
+      .eq("user_id", userId)
+      .gte("month", start)
+      .order("month", { ascending: true });
+    const totalDue = (payments || []).reduce(
+      (s, p) => s + Number((p as { due_amount: number }).due_amount || 0),
+      0
+    );
+    const totalPaid = (payments || []).reduce(
+      (s, p) => s + Number((p as { paid_amount: number }).paid_amount || 0),
+      0
+    );
+    return {
+      ok: true,
+      enabled: true,
+      scope: "year",
+      year,
+      total_due: Math.round(totalDue),
+      total_paid: Math.round(totalPaid),
+      remaining: Math.round(totalDue - totalPaid),
+      months: (payments || []).map((p) => ({
+        month: (p as { month: string }).month,
+        due: Math.round(Number((p as { due_amount: number }).due_amount)),
+        paid: Math.round(Number((p as { paid_amount: number }).paid_amount)),
+        is_complete: (p as { is_complete: boolean }).is_complete,
+      })),
+    };
+  }
+
+  const tithe = await getCurrentMonthTithe(supabase, userId);
+  return {
+    ok: true,
+    enabled: true,
+    scope: "current_month",
+    percentage: profile.tithe_percentage,
+    base: profile.tithe_base,
+    church: profile.church_name,
+    due: Math.round(tithe?.due_amount || 0),
+    paid: Math.round(tithe?.paid_amount || 0),
+    remaining: Math.round((tithe?.due_amount || 0) - (tithe?.paid_amount || 0)),
+    is_complete: tithe?.is_complete || false,
+  };
+}
+
+async function marcarDiezmoPagado(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  let monthInput = (args.month as string) || "";
+  let monthDate: string;
+
+  if (monthInput) {
+    if (/^\d{4}-\d{2}$/.test(monthInput)) {
+      monthDate = `${monthInput}-01`;
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(monthInput)) {
+      monthDate = monthInput.substring(0, 7) + "-01";
+    } else {
+      const d = parseDate(monthInput);
+      monthDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+    }
+  } else {
+    const now = new Date();
+    monthDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  }
+
+  const amount = args.amount !== undefined ? Number(args.amount) : undefined;
+  const paidTo = (args.paid_to as string) || null;
+  const notes = (args.notes as string) || null;
+
+  let finalPaidTo = paidTo;
+  if (!finalPaidTo) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("church_name")
+      .eq("id", userId)
+      .single();
+    finalPaidTo = profile?.church_name || null;
+  }
+
+  const result = await markTithePaid(supabase, userId, monthDate, amount, finalPaidTo, notes);
+  if (!result.ok) return { ok: false, error: result.error };
+
+  return {
+    ok: true,
+    month: monthDate,
+    paid_amount: result.payment?.paid_amount,
+    due_amount: result.payment?.due_amount,
+    is_complete: result.payment?.is_complete,
+    paid_to: result.payment?.paid_to,
+  };
+}
+
+async function configurarDiezmo(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  const updates: Record<string, unknown> = {};
+
+  if (typeof args.enabled === "boolean") updates.tithe_enabled = args.enabled;
+  if (args.percentage !== undefined) {
+    const pct = Number(args.percentage);
+    if (pct < 0 || pct > 50) return { ok: false, error: "Porcentaje fuera de rango (0-50)" };
+    updates.tithe_percentage = pct;
+  }
+  if (args.base) {
+    const base = args.base as string;
+    if (base !== "gross" && base !== "net") {
+      return { ok: false, error: "base debe ser 'gross' o 'net'" };
+    }
+    updates.tithe_base = base;
+  }
+  if (args.church_name !== undefined) updates.church_name = args.church_name;
+
+  if (Object.keys(updates).length === 0) {
+    return { ok: false, error: "Nada que actualizar" };
+  }
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update(updates)
+    .eq("id", userId)
+    .select("tithe_enabled, tithe_percentage, tithe_base, church_name")
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+
+  if (updates.tithe_enabled !== undefined || updates.tithe_percentage !== undefined) {
+    await supabase.rpc("recalc_tithe_history", { p_user_id: userId });
+  }
+
+  return { ok: true, ...data };
 }
 
 function parseDate(input: string | undefined): Date {
@@ -847,4 +1090,12 @@ function parseDate(input: string | undefined): Date {
   const d = new Date(input);
   if (isNaN(d.getTime())) return new Date();
   return d;
+}
+
+function formatPesos(n: number): string {
+  return new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    maximumFractionDigits: 0,
+  }).format(n);
 }
