@@ -3,14 +3,14 @@ import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
-  title: "Finanzas y Tiempo",
-  description: "Control personal de finanzas y tiempo con asistente IA",
-  applicationName: "Finanzas y Tiempo",
+  title: "Mayordomo",
+  description: "Tu mayordomo personal: dinero, tiempo, metas y vida en orden.",
+  applicationName: "Mayordomo",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "F&T",
+    title: "Mayordomo",
   },
   formatDetection: { telephone: false },
   icons: {
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0b",
+  themeColor: "#0b0f0e",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,

@@ -11,28 +11,33 @@ const config: Config = {
     extend: {
       colors: {
         bg: {
-          DEFAULT: "#0a0a0b",
-          elevated: "#111113",
-          subtle: "#161618",
-          hover: "#1c1c1f",
+          DEFAULT: "#0b0f0e",
+          elevated: "#11171a",
+          subtle: "#161e22",
+          hover: "#1c252a",
         },
         border: {
-          DEFAULT: "#1f1f23",
-          strong: "#2a2a2f",
+          DEFAULT: "#1f2a30",
+          strong: "#2a363d",
         },
         fg: {
-          DEFAULT: "#e8e8ea",
-          muted: "#9b9ba1",
-          subtle: "#6e6e76",
+          DEFAULT: "#e8efea",
+          muted: "#9ba8a4",
+          subtle: "#6e7a76",
         },
         accent: {
-          DEFAULT: "#7c5cff",
-          hover: "#9075ff",
-          subtle: "#7c5cff15",
+          DEFAULT: "#3ecf8e",
+          hover: "#5dd9a0",
+          subtle: "#3ecf8e15",
+        },
+        holy: {
+          DEFAULT: "#c4a574",
+          hover: "#d4b88c",
+          subtle: "#c4a57415",
         },
         success: "#3ecf8e",
         warning: "#f5a623",
-        danger: "#ef4444",
+        danger: "#e5484d",
       },
       fontFamily: {
         sans: [
@@ -55,7 +60,7 @@ const config: Config = {
       animation: {
         "fade-in": "fadeIn 0.2s ease-out",
         "slide-up": "slideUp 0.3s ease-out",
-        "pulse-soft": "pulseSoft 2s ease-in-out infinite",
+        "pulse-soft": "pulseSoft 1.4s ease-in-out infinite",
       },
       keyframes: {
         fadeIn: {
@@ -68,7 +73,7 @@ const config: Config = {
         },
         pulseSoft: {
           "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.6" },
+          "50%": { opacity: "0.5" },
         },
       },
     },

@@ -55,6 +55,7 @@ public/manifest.json
 public/sw.js
 README.md
 src/app/(app)/chat/page.tsx
+src/app/(app)/configuracion/memoria/page.tsx
 src/app/(app)/configuracion/page.tsx
 src/app/(app)/dashboard/page.tsx
 src/app/(app)/finanzas/page.tsx
@@ -72,11 +73,14 @@ src/components/AppNav.tsx
 src/components/chat/ChatInterface.tsx
 src/components/finanzas/TransactionForm.tsx
 src/components/GoalsManager.tsx
+src/components/memoria/MemoryManager.tsx
 src/components/ReportsView.tsx
 src/components/ServiceWorkerRegister.tsx
 src/components/SettingsForm.tsx
 src/components/tiempo/TimeManager.tsx
 src/lib/gemini/client.ts
+src/lib/memory/conversation-summary.ts
+src/lib/memory/index.ts
 src/lib/supabase/client.ts
 src/lib/supabase/server.ts
 src/lib/utils.ts
@@ -89,6 +93,672 @@ tsconfig.json
 
 <files>
 This section contains the contents of the repository's files.
+
+<file path="src/app/(app)/configuracion/memoria/page.tsx">
+import { createClient } from "@/lib/supabase/server";
+import { MemoryManager } from "@/components/memoria/MemoryManager";
+import type { UserMemory } from "@/types";
+
+export default async function MemoriaPage() {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: memories } = await supabase
+    .from("user_memories")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("is_pinned", { ascending: false })
+    .order("category", { ascending: true })
+    .order("created_at", { ascending: false });
+
+  return (
+    <div className="space-y-6 max-w-3xl">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-semibold">Lo que recuerdo de ti</h1>
+        <p className="text-sm text-fg-muted mt-1">
+          Cosas que he ido aprendiendo en nuestras conversaciones. Puedes
+          editar, fijar o borrar lo que quieras. Si fijo algo, no se me olvida.
+        </p>
+      </div>
+
+      <MemoryManager initialMemories={(memories as UserMemory[]) || []} />
+    </div>
+  );
+}
+</file>
+
+<file path="src/components/memoria/MemoryManager.tsx">
+"use client";
+
+import { useState, useTransition } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
+import {
+  Pin,
+  PinOff,
+  Trash2,
+  Plus,
+  Brain,
+  User,
+  Wallet,
+  Heart,
+  Target,
+  MapPin,
+  Users,
+  Church,
+  X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { UserMemory, MemoryCategory } from "@/types";
+
+const CATEGORY_META: Record<
+  MemoryCategory,
+  { label: string; icon: React.ReactNode; color: string }
+> = {
+  identity: { label: "Quién eres", icon: <User className="w-4 h-4" />, color: "#7c5cff" },
+  financial: { label: "Plata", icon: <Wallet className="w-4 h-4" />, color: "#3ecf8e" },
+  preferences: { label: "Preferencias", icon: <Heart className="w-4 h-4" />, color: "#ec4899" },
+  goals: { label: "Metas", icon: <Target className="w-4 h-4" />, color: "#f5a623" },
+  context: { label: "Contexto actual", icon: <MapPin className="w-4 h-4" />, color: "#06b6d4" },
+  relationships: { label: "Relaciones", icon: <Users className="w-4 h-4" />, color: "#8b5cf6" },
+  faith: { label: "Fe", icon: <Church className="w-4 h-4" />, color: "#c4a574" },
+};
+
+export function MemoryManager({ initialMemories }: { initialMemories: UserMemory[] }) {
+  const router = useRouter();
+  const supabase = createClient();
+  const [memories, setMemories] = useState(initialMemories);
+  const [showAdd, setShowAdd] = useState(false);
+  const [, startTransition] = useTransition();
+
+  const grouped: Partial<Record<MemoryCategory, UserMemory[]>> = {};
+  for (const m of memories) {
+    if (!grouped[m.category]) grouped[m.category] = [];
+    grouped[m.category]!.push(m);
+  }
+
+  const togglePin = async (m: UserMemory) => {
+    const newVal = !m.is_pinned;
+    setMemories((prev) =>
+      prev.map((x) => (x.id === m.id ? { ...x, is_pinned: newVal } : x))
+    );
+    await supabase.from("user_memories").update({ is_pinned: newVal }).eq("id", m.id);
+  };
+
+  const remove = async (m: UserMemory) => {
+    if (!confirm("¿Borrar este recuerdo?")) return;
+    setMemories((prev) => prev.filter((x) => x.id !== m.id));
+    await supabase.from("user_memories").delete().eq("id", m.id);
+    startTransition(() => router.refresh());
+  };
+
+  const addMemory = async (category: MemoryCategory, fact: string) => {
+    if (!fact.trim()) return;
+    const { data, error } = await supabase
+      .from("user_memories")
+      .insert({ category, fact: fact.trim(), source: "user_set" })
+      .select()
+      .single();
+    if (!error && data) {
+      setMemories((prev) => [data as UserMemory, ...prev]);
+      setShowAdd(false);
+      startTransition(() => router.refresh());
+    }
+  };
+
+  if (memories.length === 0 && !showAdd) {
+    return (
+      <div className="card p-10 text-center">
+        <Brain className="w-10 h-10 mx-auto text-fg-subtle mb-3" />
+        <h3 className="font-semibold">Aún no tengo recuerdos tuyos</h3>
+        <p className="text-sm text-fg-muted mt-1 max-w-md mx-auto">
+          A medida que conversemos, voy aprendiendo cosas relevantes:
+          dónde vives, tu salario, tus metas, tu fe. Puedes ver y editar todo
+          aquí.
+        </p>
+        <button onClick={() => setShowAdd(true)} className="btn-primary mt-5">
+          <Plus className="w-4 h-4" />
+          Agregar uno manual
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-fg-muted">
+          {memories.length} recuerdo{memories.length !== 1 ? "s" : ""} ·{" "}
+          {memories.filter((m) => m.is_pinned).length} fijado
+          {memories.filter((m) => m.is_pinned).length !== 1 ? "s" : ""}
+        </p>
+        <button onClick={() => setShowAdd(true)} className="btn-secondary text-xs">
+          <Plus className="w-3.5 h-3.5" />
+          Nuevo
+        </button>
+      </div>
+
+      {showAdd && <AddMemoryForm onAdd={addMemory} onCancel={() => setShowAdd(false)} />}
+
+      {(Object.keys(CATEGORY_META) as MemoryCategory[]).map((cat) => {
+        const items = grouped[cat];
+        if (!items || items.length === 0) return null;
+        const meta = CATEGORY_META[cat];
+        return (
+          <section key={cat} className="card">
+            <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+              <span style={{ color: meta.color }}>{meta.icon}</span>
+              <h2 className="font-semibold text-sm">{meta.label}</h2>
+              <span className="text-xs text-fg-subtle ml-auto">
+                {items.length}
+              </span>
+            </div>
+            <ul className="divide-y divide-border">
+              {items.map((m) => (
+                <li
+                  key={m.id}
+                  className="px-5 py-3 flex items-start gap-3 hover:bg-bg-hover transition-colors"
+                >
+                  <p className="flex-1 text-sm leading-relaxed">{m.fact}</p>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button
+                      onClick={() => togglePin(m)}
+                      className={cn(
+                        "p-1.5 rounded-md transition-colors",
+                        m.is_pinned
+                          ? "text-accent hover:bg-accent-subtle"
+                          : "text-fg-subtle hover:text-fg hover:bg-bg-subtle"
+                      )}
+                      aria-label={m.is_pinned ? "Desfijar" : "Fijar"}
+                      title={m.is_pinned ? "Fijado: no se olvida" : "Fijar"}
+                    >
+                      {m.is_pinned ? <Pin className="w-4 h-4" /> : <PinOff className="w-4 h-4" />}
+                    </button>
+                    <button
+                      onClick={() => remove(m)}
+                      className="p-1.5 rounded-md text-fg-subtle hover:text-danger hover:bg-bg-subtle transition-colors"
+                      aria-label="Borrar"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function AddMemoryForm({
+  onAdd,
+  onCancel,
+}: {
+  onAdd: (cat: MemoryCategory, fact: string) => void;
+  onCancel: () => void;
+}) {
+  const [category, setCategory] = useState<MemoryCategory>("identity");
+  const [fact, setFact] = useState("");
+
+  return (
+    <div className="card p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="font-semibold text-sm">Nuevo recuerdo</h3>
+        <button onClick={onCancel} className="text-fg-subtle hover:text-fg">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="space-y-3">
+        <div>
+          <label className="label">Categoría</label>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value as MemoryCategory)}
+            className="input"
+          >
+            {(Object.keys(CATEGORY_META) as MemoryCategory[]).map((k) => (
+              <option key={k} value={k}>
+                {CATEGORY_META[k].label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label">Hecho</label>
+          <textarea
+            value={fact}
+            onChange={(e) => setFact(e.target.value)}
+            placeholder="Ej: Vivo en Bogotá, soy desarrollador, doy diezmo del bruto..."
+            rows={3}
+            className="input"
+          />
+        </div>
+        <div className="flex gap-2 justify-end">
+          <button onClick={onCancel} className="btn-ghost text-xs">
+            Cancelar
+          </button>
+          <button
+            onClick={() => onAdd(category, fact)}
+            disabled={!fact.trim()}
+            className="btn-primary text-xs"
+          >
+            Guardar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/lib/memory/conversation-summary.ts">
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+const apiKey = process.env.GEMINI_API_KEY || "";
+const SUMMARY_MODEL = process.env.GEMINI_MEMORY_MODEL || "gemini-2.5-flash-lite";
+
+/**
+ * Cuántos mensajes recientes se mandan en bruto a Gemini.
+ * Más allá de eso, se usa el resumen.
+ */
+export const ROLLING_WINDOW = 8;
+
+/**
+ * Cada cuántos mensajes nuevos se actualiza el resumen.
+ */
+export const SUMMARIZE_EVERY = 12;
+
+/**
+ * Cargar el contexto de la conversación para mandar a Gemini:
+ *  - El resumen acumulado (si existe)
+ *  - Los últimos N mensajes en bruto
+ */
+export async function loadConversationContext(
+  supabase: SupabaseClient,
+  conversationId: string
+): Promise<{
+  summary: string | null;
+  recentMessages: { role: "user" | "assistant"; content: string }[];
+  totalMessages: number;
+}> {
+  // Resumen actual
+  const { data: conv } = await supabase
+    .from("conversations")
+    .select("summary, message_count")
+    .eq("id", conversationId)
+    .single();
+
+  // Últimos mensajes (sin contar los de role='system' que son los resúmenes)
+  const { data: msgs } = await supabase
+    .from("chat_messages")
+    .select("role, content, created_at")
+    .eq("conversation_id", conversationId)
+    .in("role", ["user", "assistant"])
+    .order("created_at", { ascending: false })
+    .limit(ROLLING_WINDOW);
+
+  const recentMessages = ((msgs || []) as Array<{ role: string; content: string }>)
+    .reverse()
+    .map((m) => ({
+      role: (m.role === "assistant" ? "assistant" : "user") as "user" | "assistant",
+      content: m.content,
+    }));
+
+  return {
+    summary: conv?.summary || null,
+    recentMessages,
+    totalMessages: conv?.message_count || 0,
+  };
+}
+
+/**
+ * Generar/actualizar el resumen de una conversación.
+ * Solo se llama cuando ya hay suficientes mensajes que comprimir.
+ *
+ * Estrategia: tomar el resumen previo + los mensajes que están JUSTO ANTES
+ * de la ventana rodante, y comprimir todo en un nuevo resumen <= 250 tokens.
+ */
+export async function updateConversationSummary(
+  supabase: SupabaseClient,
+  conversationId: string
+): Promise<{ updated: boolean }> {
+  if (!apiKey) return { updated: false };
+
+  // Cuántos mensajes hay
+  const { count } = await supabase
+    .from("chat_messages")
+    .select("*", { count: "exact", head: true })
+    .eq("conversation_id", conversationId)
+    .in("role", ["user", "assistant"]);
+
+  if (!count || count < ROLLING_WINDOW + 4) {
+    // No hay suficiente para comprimir
+    return { updated: false };
+  }
+
+  // Resumen previo
+  const { data: conv } = await supabase
+    .from("conversations")
+    .select("summary")
+    .eq("id", conversationId)
+    .single();
+
+  const previousSummary = conv?.summary || "";
+
+  // Mensajes a comprimir = todos los que están ANTES de los últimos ROLLING_WINDOW
+  const toCompressLimit = count - ROLLING_WINDOW;
+
+  const { data: oldMsgs } = await supabase
+    .from("chat_messages")
+    .select("role, content")
+    .eq("conversation_id", conversationId)
+    .in("role", ["user", "assistant"])
+    .order("created_at", { ascending: true })
+    .limit(toCompressLimit);
+
+  if (!oldMsgs || oldMsgs.length === 0) return { updated: false };
+
+  const transcript = (oldMsgs as Array<{ role: string; content: string }>)
+    .map((m) => `${m.role === "assistant" ? "Mayordomo" : "Usuario"}: ${m.content}`)
+    .join("\n");
+
+  const prompt = `Vas a actualizar el resumen de una conversación entre un usuario y su asistente personal de finanzas y tiempo (llamado Mayordomo).
+
+RESUMEN PREVIO (lo que ya se sabía de turnos anteriores):
+${previousSummary || "(no hay resumen previo, esta es la primera vez)"}
+
+MENSAJES NUEVOS A INCORPORAR AL RESUMEN:
+${transcript}
+
+INSTRUCCIONES:
+1. Escribe un resumen NUEVO en español que cubra lo importante del resumen previo + los mensajes nuevos.
+2. Máximo 250 palabras. Mejor si son menos.
+3. Enfócate en: temas hablados, decisiones tomadas, datos compartidos, problemas pendientes, hilos abiertos.
+4. NO repitas hechos ya guardados como memorias del usuario (eso va por otro lado).
+5. Escribe en tercera persona ("el usuario preguntó...", "Mayordomo registró...").
+6. Tono neutral, sin adjetivos innecesarios.
+
+Devuelve SOLO el texto del resumen nuevo, sin comillas ni etiquetas.`;
+
+  try {
+    const genai = new GoogleGenerativeAI(apiKey);
+    const model = genai.getGenerativeModel({
+      model: SUMMARY_MODEL,
+      generationConfig: { temperature: 0.4, maxOutputTokens: 500 },
+    });
+    const result = await model.generateContent(prompt);
+    const newSummary = result.response.text().trim();
+
+    if (!newSummary || newSummary.length < 10) return { updated: false };
+
+    await supabase
+      .from("conversations")
+      .update({ summary: newSummary })
+      .eq("id", conversationId);
+
+    return { updated: true };
+  } catch (err) {
+    console.error("Error generando resumen:", err);
+    return { updated: false };
+  }
+}
+
+/**
+ * Decidir si se debe actualizar el resumen en este turno.
+ */
+export function shouldUpdateSummary(messageCount: number): boolean {
+  if (messageCount < ROLLING_WINDOW + 4) return false;
+  return messageCount % SUMMARIZE_EVERY === 0;
+}
+</file>
+
+<file path="src/lib/memory/index.ts">
+import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { UserMemory, MemoryCategory } from "@/types";
+
+const apiKey = process.env.GEMINI_API_KEY || "";
+const MEMORY_MODEL = process.env.GEMINI_MEMORY_MODEL || "gemini-2.5-flash-lite";
+
+/**
+ * Categorías de memoria con descripciones para el extractor.
+ */
+const CATEGORY_GUIDE: Record<MemoryCategory, string> = {
+  identity: "Quién es la persona: nombre, edad, ocupación, ciudad, estado civil",
+  financial: "Plata: salario, deudas, ahorros, ingresos extra, día de pago",
+  preferences: "Cómo le gusta que le hablen, tono, formato, intereses, gustos",
+  goals: "Lo que quiere lograr a futuro (financiero, personal, profesional)",
+  context: "Situación actual: estudios, salud, proyectos en curso",
+  relationships: "Familia, pareja, amigos cercanos, mascotas",
+  faith: "Vida espiritual: religión, iglesia, prácticas, diezmo, fe",
+};
+
+/**
+ * Cargar memorias relevantes del usuario para inyectar en el system prompt.
+ * Retorna un texto formateado listo para pegar en el prompt.
+ */
+export async function loadMemoryContext(
+  supabase: SupabaseClient,
+  userId: string,
+  maxItems = 25
+): Promise<string> {
+  const { data: memories } = await supabase
+    .from("user_memories")
+    .select("*")
+    .eq("user_id", userId)
+    .order("is_pinned", { ascending: false })
+    .order("last_used_at", { ascending: false })
+    .limit(maxItems);
+
+  if (!memories || memories.length === 0) {
+    return "(Aún no conozco al usuario. Cuando aprenda cosas relevantes, las recordaré.)";
+  }
+
+  // Agrupar por categoría
+  const grouped: Partial<Record<MemoryCategory, string[]>> = {};
+  for (const mem of memories as UserMemory[]) {
+    if (!grouped[mem.category]) grouped[mem.category] = [];
+    grouped[mem.category]!.push(mem.fact);
+  }
+
+  const labels: Record<MemoryCategory, string> = {
+    identity: "Quién es",
+    financial: "Plata",
+    preferences: "Preferencias",
+    goals: "Metas",
+    context: "Contexto actual",
+    relationships: "Relaciones",
+    faith: "Fe",
+  };
+
+  const sections: string[] = [];
+  for (const [cat, facts] of Object.entries(grouped)) {
+    if (!facts || facts.length === 0) continue;
+    const label = labels[cat as MemoryCategory] || cat;
+    sections.push(`${label}:\n` + facts.map((f) => `  • ${f}`).join("\n"));
+  }
+
+  return sections.join("\n\n");
+}
+
+/**
+ * Marcar memorias como recientemente usadas (para ranking de recencia).
+ */
+export async function touchMemories(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<void> {
+  await supabase
+    .from("user_memories")
+    .update({ last_used_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .eq("is_pinned", true);
+}
+
+/**
+ * Insertar una memoria explícita (desde tool call de la IA o desde UI).
+ */
+export async function saveMemory(
+  supabase: SupabaseClient,
+  userId: string,
+  category: MemoryCategory,
+  fact: string,
+  source: "extracted" | "user_set" | "inferred" = "user_set"
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  // Evitar duplicados aproximados: si ya hay una memoria con texto muy similar, no insertar
+  const { data: existing } = await supabase
+    .from("user_memories")
+    .select("id, fact")
+    .eq("user_id", userId)
+    .eq("category", category);
+
+  if (existing) {
+    const normalized = fact.toLowerCase().trim();
+    for (const e of existing) {
+      const en = (e.fact as string).toLowerCase().trim();
+      if (en === normalized || (en.length > 10 && normalized.includes(en)) || (normalized.length > 10 && en.includes(normalized))) {
+        // Es muy parecida, actualizar last_used_at en lugar de duplicar
+        await supabase
+          .from("user_memories")
+          .update({ last_used_at: new Date().toISOString() })
+          .eq("id", e.id);
+        return { ok: true, id: e.id };
+      }
+    }
+  }
+
+  const { data, error } = await supabase
+    .from("user_memories")
+    .insert({ user_id: userId, category, fact, source })
+    .select("id")
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, id: data.id };
+}
+
+/**
+ * EXTRACTOR DE MEMORIAS
+ *
+ * Toma los últimos N mensajes de una conversación y le pide a Gemini-Flash-Lite
+ * que extraiga hechos nuevos sobre el usuario que valga la pena recordar.
+ *
+ * Diseño:
+ *  - Solo se llama cada 8-10 mensajes (no en cada turno) para ahorrar cuota.
+ *  - Usa el modelo más barato (Flash-Lite).
+ *  - Devuelve solo hechos NUEVOS y específicos, no resúmenes vagos.
+ */
+export async function extractAndSaveMemories(
+  supabase: SupabaseClient,
+  userId: string,
+  recentMessages: { role: string; content: string }[]
+): Promise<{ extracted: number }> {
+  if (!apiKey) return { extracted: 0 };
+  if (recentMessages.length < 4) return { extracted: 0 };
+
+  // Cargar memorias actuales para que no extraiga duplicados
+  const { data: currentMemories } = await supabase
+    .from("user_memories")
+    .select("category, fact")
+    .eq("user_id", userId)
+    .limit(50);
+
+  const knownFacts = (currentMemories || [])
+    .map((m: { category: string; fact: string }) => `[${m.category}] ${m.fact}`)
+    .join("\n");
+
+  const conversation = recentMessages
+    .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
+    .join("\n");
+
+  const prompt = `Tu trabajo es extraer hechos NUEVOS y ESPECÍFICOS sobre el usuario, basándote en su conversación reciente con un asistente.
+
+CATEGORÍAS DISPONIBLES:
+${Object.entries(CATEGORY_GUIDE).map(([k, v]) => `- ${k}: ${v}`).join("\n")}
+
+LO QUE YA SÉ DEL USUARIO (NO repitas estos hechos):
+${knownFacts || "(nada todavía)"}
+
+CONVERSACIÓN RECIENTE:
+${conversation}
+
+REGLAS:
+1. Extrae solo hechos del USUARIO mismo, no del asistente.
+2. Cada hecho debe ser específico y útil para personalizar futuras respuestas.
+3. Hechos genéricos como "le gusta gastar" NO sirven. "Gasta ~400k al mes en restaurantes" SÍ sirve.
+4. Máximo 5 hechos. Si no hay nada nuevo importante, devuelve array vacío.
+5. Escribe los hechos en tercera persona, en español, naturales.
+
+Devuelve SOLO un JSON válido con la forma:
+{ "memories": [ { "category": "...", "fact": "..." } ] }`;
+
+  try {
+    const genai = new GoogleGenerativeAI(apiKey);
+    const model = genai.getGenerativeModel({
+      model: MEMORY_MODEL,
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: SchemaType.OBJECT,
+          properties: {
+            memories: {
+              type: SchemaType.ARRAY,
+              items: {
+                type: SchemaType.OBJECT,
+                properties: {
+                  category: { type: SchemaType.STRING },
+                  fact: { type: SchemaType.STRING },
+                },
+                required: ["category", "fact"],
+              },
+            },
+          },
+          required: ["memories"],
+        },
+        temperature: 0.3,
+      },
+    });
+
+    const result = await model.generateContent(prompt);
+    const text = result.response.text();
+    const parsed = JSON.parse(text) as { memories: Array<{ category: string; fact: string }> };
+
+    let extracted = 0;
+    for (const m of parsed.memories || []) {
+      if (!m.category || !m.fact) continue;
+      if (!Object.keys(CATEGORY_GUIDE).includes(m.category)) continue;
+
+      const r = await saveMemory(
+        supabase,
+        userId,
+        m.category as MemoryCategory,
+        m.fact,
+        "extracted"
+      );
+      if (r.ok) extracted++;
+    }
+    return { extracted };
+  } catch (err) {
+    console.error("Error extrayendo memorias:", err);
+    return { extracted: 0 };
+  }
+}
+
+/**
+ * Decidir si se debe correr la extracción de memorias en este turno.
+ * Para no consumir cuota gratis, solo cada 6 mensajes nuevos.
+ */
+export function shouldExtractMemories(messageCountInConversation: number): boolean {
+  if (messageCountInConversation < 4) return false;
+  return messageCountInConversation % 6 === 0;
+}
+</file>
 
 <file path=".env.local.example">
 # ===========================================================
@@ -204,15 +874,15 @@ module.exports = {
 
 <file path="public/manifest.json">
 {
-  "name": "Finanzas y Tiempo",
-  "short_name": "F&T",
-  "description": "Control personal de finanzas y tiempo con asistente IA",
+  "name": "Mayordomo",
+  "short_name": "Mayordomo",
+  "description": "Tu mayordomo personal: dinero, tiempo, metas y vida en orden.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0a0a0b",
-  "theme_color": "#7c5cff",
+  "background_color": "#0b0f0e",
+  "theme_color": "#3ecf8e",
   "categories": ["productivity", "finance", "lifestyle"],
   "lang": "es",
   "dir": "ltr",
@@ -244,14 +914,14 @@ module.exports = {
   ],
   "shortcuts": [
     {
-      "name": "Chat con IA",
+      "name": "Hablar con Mayordomo",
       "short_name": "Chat",
-      "description": "Hablar con tu asistente personal",
+      "description": "Cuéntale algo a tu mayordomo",
       "url": "/chat",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Dashboard",
+      "name": "Inicio",
       "short_name": "Inicio",
       "url": "/dashboard",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
@@ -699,21 +1369,68 @@ Revisa las secciones "Solución de problemas" arriba. Si sigues atascado, copia 
 import { ChatInterface } from "@/components/chat/ChatInterface";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function ChatPage() {
+interface PageProps {
+  searchParams: { c?: string };
+}
+
+export default async function ChatPage({ searchParams }: PageProps) {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data: history } = await supabase
-    .from("chat_messages")
-    .select("*")
+  // Buscar conversación activa o la pasada por query param
+  let conversationId = searchParams.c;
+
+  if (!conversationId) {
+    const { data: lastConv } = await supabase
+      .from("conversations")
+      .select("id, last_message_at")
+      .eq("user_id", user.id)
+      .eq("is_archived", false)
+      .order("last_message_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (lastConv) {
+      const hoursAgo =
+        (Date.now() - new Date(lastConv.last_message_at).getTime()) / 3600000;
+      if (hoursAgo < 24) {
+        conversationId = lastConv.id;
+      }
+    }
+  }
+
+  // Cargar últimos mensajes (solo de la conversación activa, máx 50 para UI)
+  let history: Array<{ id: string; role: string; content: string; created_at: string }> = [];
+  if (conversationId) {
+    const { data } = await supabase
+      .from("chat_messages")
+      .select("id, role, content, created_at")
+      .eq("conversation_id", conversationId)
+      .in("role", ["user", "assistant"])
+      .order("created_at", { ascending: true })
+      .limit(50);
+    history = data || [];
+  }
+
+  // Lista de conversaciones recientes para el sidebar
+  const { data: conversations } = await supabase
+    .from("conversations")
+    .select("id, title, last_message_at, message_count")
     .eq("user_id", user.id)
-    .order("created_at", { ascending: true })
-    .limit(40);
+    .eq("is_archived", false)
+    .order("last_message_at", { ascending: false })
+    .limit(20);
 
   return (
     <div className="-my-6 md:-my-10 -mx-4 md:-mx-8 h-[calc(100vh-3.5rem-4rem)] md:h-[calc(100vh-2.5rem)]">
-      <ChatInterface initialMessages={history || []} />
+      <ChatInterface
+        initialMessages={history}
+        initialConversationId={conversationId || null}
+        conversations={conversations || []}
+      />
     </div>
   );
 }
@@ -766,7 +1483,6 @@ import {
   TrendingUp,
   TrendingDown,
   Wallet,
-  Target,
   ArrowRight,
   MessageSquare,
   Plus,
@@ -775,20 +1491,22 @@ import type { Transaction, Task, Event, Goal } from "@/types";
 
 export default async function DashboardPage() {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("currency, full_name")
+    .select("currency, full_name, monthly_salary")
     .eq("id", user.id)
     .single();
 
   const currency = profile?.currency || "COP";
+  const salary = Number(profile?.monthly_salary) || 0;
   const { start: monthStart, end: monthEnd } = getMonthRange();
   const { start: dayStart, end: dayEnd } = getDayRange();
 
-  // Transacciones del mes
   const { data: monthTxs } = await supabase
     .from("transactions")
     .select("*, category:categories(name, icon, color)")
@@ -798,11 +1516,14 @@ export default async function DashboardPage() {
     .order("date", { ascending: false });
 
   const transactions = (monthTxs as Transaction[]) || [];
-  const income = transactions.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
-  const expense = transactions.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
+  const income = transactions
+    .filter((t) => t.type === "income")
+    .reduce((s, t) => s + Number(t.amount), 0);
+  const expense = transactions
+    .filter((t) => t.type === "expense")
+    .reduce((s, t) => s + Number(t.amount), 0);
   const balance = income - expense;
 
-  // Tareas pendientes hoy
   const { data: todayTasks } = await supabase
     .from("tasks")
     .select("*")
@@ -812,7 +1533,6 @@ export default async function DashboardPage() {
     .order("due_date", { ascending: true })
     .limit(5);
 
-  // Eventos de hoy
   const { data: todayEvents } = await supabase
     .from("events")
     .select("*")
@@ -821,7 +1541,6 @@ export default async function DashboardPage() {
     .lte("start_time", dayEnd.toISOString())
     .order("start_time", { ascending: true });
 
-  // Metas activas
   const { data: goals } = await supabase
     .from("goals")
     .select("*")
@@ -833,19 +1552,64 @@ export default async function DashboardPage() {
   const greeting = getGreeting();
   const firstName = profile?.full_name?.split(" ")[0] || "tú";
 
+  // Cuánto del salario llevas gastado (solo si hay salario seteado)
+  const salaryUsedPct = salary > 0 ? Math.round((expense / salary) * 100) : null;
+  const today = new Date();
+  const monthDays = monthEnd.getDate();
+  const dayOfMonth = today.getDate();
+  const monthProgressPct = Math.round((dayOfMonth / monthDays) * 100);
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex items-end justify-between">
         <div>
           <p className="text-sm text-fg-muted">{greeting}</p>
-          <h1 className="text-2xl md:text-3xl font-semibold mt-0.5">Hola, {firstName}</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold mt-0.5">
+            Hola, {firstName}
+          </h1>
         </div>
         <Link href="/chat" className="btn-primary">
           <MessageSquare className="w-4 h-4" />
-          <span className="hidden sm:inline">Hablar con Nova</span>
+          <span className="hidden sm:inline">Hablar con Mayordomo</span>
         </Link>
       </div>
+
+      {/* Pulso del mes (solo si hay salario) */}
+      {salaryUsedPct !== null && (
+        <section className="card p-5">
+          <div className="flex items-center justify-between text-sm mb-2">
+            <span className="text-fg-muted">Llevas del salario</span>
+            <span className="tabular-nums font-medium">
+              {salaryUsedPct}% gastado · {monthProgressPct}% del mes
+            </span>
+          </div>
+          <div className="h-2 bg-bg-subtle rounded-full overflow-hidden relative">
+            <div
+              className={`h-full transition-all ${
+                salaryUsedPct > monthProgressPct + 10
+                  ? "bg-warning"
+                  : salaryUsedPct > 100
+                  ? "bg-danger"
+                  : "bg-accent"
+              }`}
+              style={{ width: `${Math.min(salaryUsedPct, 100)}%` }}
+            />
+            {/* Marca de "donde deberías ir" */}
+            <div
+              className="absolute top-0 bottom-0 w-px bg-fg-muted/40"
+              style={{ left: `${monthProgressPct}%` }}
+            />
+          </div>
+          <p className="text-xs text-fg-subtle mt-2">
+            {salaryUsedPct > monthProgressPct + 10
+              ? "Vas más rápido que el mes — ojo con el ritmo."
+              : salaryUsedPct < monthProgressPct - 10
+              ? "Vas con margen frente al mes."
+              : "Vas en línea con el mes."}
+          </p>
+        </section>
+      )}
 
       {/* Cards de finanzas */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -871,19 +1635,22 @@ export default async function DashboardPage() {
 
       {/* Grid de info */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Hoy */}
         <section className="card p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold">Hoy</h2>
-            <Link href="/tiempo" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+            <Link
+              href="/tiempo"
+              className="text-xs text-fg-muted hover:text-fg flex items-center gap-1"
+            >
               Ver todo <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
 
-          {(!todayEvents || todayEvents.length === 0) && (!todayTasks || todayTasks.length === 0) ? (
+          {(!todayEvents || todayEvents.length === 0) &&
+          (!todayTasks || todayTasks.length === 0) ? (
             <EmptyState
               text="Sin pendientes hoy"
-              hint="Háblale a Nova para crear tu primer evento o tarea"
+              hint="Cuéntale a Mayordomo qué tienes en mente"
             />
           ) : (
             <div className="space-y-2">
@@ -897,11 +1664,13 @@ export default async function DashboardPage() {
           )}
         </section>
 
-        {/* Metas */}
         <section className="card p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold">Metas activas</h2>
-            <Link href="/metas" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+            <Link
+              href="/metas"
+              className="text-xs text-fg-muted hover:text-fg flex items-center gap-1"
+            >
               Ver todas <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
@@ -909,7 +1678,7 @@ export default async function DashboardPage() {
           {!goals || goals.length === 0 ? (
             <EmptyState
               text="Aún sin metas"
-              hint="Define tu primera meta financiera"
+              hint='Dile a Mayordomo: "quiero ahorrar 5 millones para diciembre"'
             />
           ) : (
             <div className="space-y-3">
@@ -925,7 +1694,10 @@ export default async function DashboardPage() {
       <section className="card p-5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold">Movimientos recientes</h2>
-          <Link href="/finanzas" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+          <Link
+            href="/finanzas"
+            className="text-xs text-fg-muted hover:text-fg flex items-center gap-1"
+          >
             Ver todos <ArrowRight className="w-3 h-3" />
           </Link>
         </div>
@@ -933,7 +1705,7 @@ export default async function DashboardPage() {
         {transactions.length === 0 ? (
           <EmptyState
             text="Sin movimientos este mes"
-            hint='Dile a Nova: "gasté 20 mil en almuerzo"'
+            hint='Dile a Mayordomo: "gasté 20 mil en almuerzo"'
           />
         ) : (
           <div className="divide-y divide-border">
@@ -944,10 +1716,10 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      {/* Floating CTA mobile */}
       <Link
         href="/chat"
         className="md:hidden fixed bottom-20 right-4 w-14 h-14 rounded-full bg-accent shadow-lg shadow-accent/30 flex items-center justify-center text-white z-30"
+        aria-label="Hablar con Mayordomo"
       >
         <Plus className="w-6 h-6" />
       </Link>
@@ -1000,7 +1772,7 @@ function EventRow({ event }: { event: Event }) {
     <div className="flex items-center gap-3 py-2">
       <div
         className="w-1 h-8 rounded-full"
-        style={{ backgroundColor: event.color || "#7c5cff" }}
+        style={{ backgroundColor: event.color || "#3ecf8e" }}
       />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{event.title}</p>
@@ -1072,7 +1844,7 @@ function TransactionRow({ tx, currency }: { tx: Transaction; currency: string })
     <div className="flex items-center gap-3 py-3">
       <div
         className="w-9 h-9 rounded-md flex items-center justify-center text-base"
-        style={{ backgroundColor: (cat?.color || "#7c5cff") + "20" }}
+        style={{ backgroundColor: (cat?.color || "#3ecf8e") + "20" }}
       >
         {cat?.icon || "💰"}
       </div>
@@ -1629,123 +2401,272 @@ export default function SignupPage() {
 </file>
 
 <file path="src/app/api/chat/route.ts">
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { getModel } from "@/lib/gemini/client";
+import { gemini, MODEL_NAME, tools, buildSystemPrompt } from "@/lib/gemini/client";
 import { getMonthRange, getDayRange } from "@/lib/utils";
+import {
+  loadMemoryContext,
+  saveMemory,
+  shouldExtractMemories,
+  extractAndSaveMemories,
+} from "@/lib/memory";
+import {
+  loadConversationContext,
+  shouldUpdateSummary,
+  updateConversationSummary,
+} from "@/lib/memory/conversation-summary";
+import type { MemoryCategory } from "@/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 interface ChatRequest {
   message: string;
-  history: { role: "user" | "assistant"; content: string }[];
+  conversation_id?: string;
 }
 
+// ============================================================
+// POST /api/chat - streaming
+// ============================================================
 export async function POST(req: NextRequest) {
-  try {
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const { message, history }: ChatRequest = await req.json();
-    if (!message?.trim()) {
-      return NextResponse.json({ error: "Mensaje vacío" }, { status: 400 });
-    }
-
-    // Guardar mensaje del usuario
-    await supabase.from("chat_messages").insert({
-      user_id: user.id,
-      role: "user",
-      content: message,
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
     });
-
-    // Cargar contexto del usuario para la IA
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("currency, full_name, timezone")
-      .eq("id", user.id)
-      .single();
-
-    const { data: categories } = await supabase
-      .from("categories")
-      .select("id, name, type")
-      .eq("user_id", user.id);
-
-    const now = new Date();
-    const contextNote = `\n\n[CONTEXTO DEL USUARIO]
-Fecha y hora actual: ${now.toISOString()}
-Moneda: ${profile?.currency || "COP"}
-Nombre: ${profile?.full_name || "usuario"}
-Categorías disponibles: ${(categories || []).map((c) => `${c.name} (${c.type})`).join(", ")}`;
-
-    const model = getModel();
-    const chat = model.startChat({
-      history: history.map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content }],
-      })),
-    });
-
-    let result = await chat.sendMessage(message + contextNote);
-
-    // Loop para procesar function calls (hasta 5 vueltas)
-    for (let i = 0; i < 5; i++) {
-      const response = result.response;
-      const calls = response.functionCalls();
-      if (!calls || calls.length === 0) break;
-
-      const functionResponses = await Promise.all(
-        calls.map(async (call) => {
-          const fnResult = await executeFn(
-            call.name,
-            call.args as Record<string, unknown>,
-            user.id,
-            supabase
-          );
-          return {
-            functionResponse: {
-              name: call.name,
-              response: fnResult,
-            },
-          };
-        })
-      );
-
-      result = await chat.sendMessage(functionResponses);
-    }
-
-    const reply = result.response.text() || "Listo.";
-
-    // Guardar respuesta
-    await supabase.from("chat_messages").insert({
-      user_id: user.id,
-      role: "assistant",
-      content: reply,
-    });
-
-    return NextResponse.json({ reply });
-  } catch (err) {
-    console.error("Error en /api/chat:", err);
-    return NextResponse.json(
-      { error: "Error procesando el mensaje", reply: "Hubo un problema, ¿puedes intentar de nuevo?" },
-      { status: 500 }
-    );
   }
+
+  let body: ChatRequest;
+  try {
+    body = await req.json();
+  } catch {
+    return new Response(JSON.stringify({ error: "Body inválido" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const message = body.message?.trim();
+  if (!message) {
+    return new Response(JSON.stringify({ error: "Mensaje vacío" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  // 1) Conversación activa (la última con actividad <24h, o nueva)
+  let conversationId = body.conversation_id;
+  if (!conversationId) {
+    const { data: convId, error: convErr } = await supabase.rpc(
+      "get_or_create_active_conversation",
+      { p_user_id: user.id }
+    );
+    if (convErr || !convId) {
+      console.error("Error creando conversación:", convErr);
+      return new Response(JSON.stringify({ error: "No pude iniciar la conversación" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    conversationId = convId as string;
+  }
+
+  // 2) Guardar mensaje del usuario
+  await supabase.from("chat_messages").insert({
+    user_id: user.id,
+    conversation_id: conversationId,
+    role: "user",
+    content: message,
+  });
+
+  // 3) Cargar perfil + memorias + contexto de la conversación
+  const [{ data: profile }, memoryBlock, convContext, { data: categories }] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("currency, full_name, timezone, monthly_salary")
+        .eq("id", user.id)
+        .single(),
+      loadMemoryContext(supabase, user.id),
+      loadConversationContext(supabase, conversationId),
+      supabase
+        .from("categories")
+        .select("id, name, type")
+        .eq("user_id", user.id),
+    ]);
+
+  const now = new Date();
+  const tz = profile?.timezone || "America/Bogota";
+  const todayIso = now.toLocaleString("es-CO", { timeZone: tz, dateStyle: "full", timeStyle: "short" });
+  const monthLabel = now.toLocaleString("es-CO", { timeZone: tz, month: "long", year: "numeric" });
+
+  const systemPrompt = buildSystemPrompt({
+    fullName: profile?.full_name || null,
+    currency: profile?.currency || "COP",
+    timezone: tz,
+    monthlySalary: profile?.monthly_salary || 0,
+    memoryBlock,
+    todayIso,
+    monthLabel,
+  });
+
+  // Sumar el resumen de la conversación si existe
+  let extraContext = "";
+  if (convContext.summary) {
+    extraContext += `\n\nRESUMEN DE LO QUE LLEVAMOS HABLANDO EN ESTA CONVERSACIÓN:\n${convContext.summary}`;
+  }
+  if (categories && categories.length > 0) {
+    const expCats = categories.filter((c) => c.type === "expense").map((c) => c.name).join(", ");
+    const incCats = categories.filter((c) => c.type === "income").map((c) => c.name).join(", ");
+    extraContext += `\n\nCATEGORÍAS QUE YA EXISTEN:\n  Gastos: ${expCats}\n  Ingresos: ${incCats}`;
+  }
+
+  // 4) Crear el modelo con system instruction (incluye memoria fresca)
+  const model = gemini.getGenerativeModel({
+    model: MODEL_NAME,
+    tools: [{ functionDeclarations: tools }],
+    systemInstruction: systemPrompt + extraContext,
+  });
+  const chat = model.startChat({
+    history: convContext.recentMessages.map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }],
+    })),
+  });
+
+  // 5) Stream con manejo de function calls
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (event: string, data: Record<string, unknown>) => {
+        controller.enqueue(
+          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        );
+      };
+
+      // Helper para guardar la respuesta final
+      let fullReply = "";
+      const toolsUsed: Array<{ name: string; result: unknown }> = [];
+
+      try {
+        send("meta", { conversation_id: conversationId });
+
+        // Vuelta 1: mandamos el mensaje del usuario
+        let result = await chat.sendMessage(message);
+
+        // Loop de function calls (máx 5 vueltas para evitar bucles)
+        for (let i = 0; i < 5; i++) {
+          const calls = result.response.functionCalls();
+          if (!calls || calls.length === 0) break;
+
+          // Ejecutar todas las funciones en paralelo
+          const fnResponses = await Promise.all(
+            calls.map(async (call) => {
+              const fnResult = await executeFn(
+                call.name,
+                (call.args as Record<string, unknown>) || {},
+                user.id,
+                supabase
+              );
+              toolsUsed.push({ name: call.name, result: fnResult });
+              send("tool", { name: call.name, args: call.args, result: fnResult });
+              return {
+                functionResponse: {
+                  name: call.name,
+                  response: fnResult as object,
+                },
+              };
+            })
+          );
+
+          // Mandar respuestas de función a Gemini para que continúe
+          result = await chat.sendMessage(fnResponses);
+        }
+
+        // 6) Streaming final del texto de respuesta
+        // Como ya tenemos la respuesta final del loop, la simulamos en chunks
+        // pero es la única manera limpia con function calling.
+        // Si quieres true streaming, puede hacerse con sendMessageStream una vez
+        // ya no haya function calls; lo dejamos como mejora futura.
+        const finalText = result.response.text() || "Listo.";
+        fullReply = finalText;
+
+        // Streamear en chunks pequeños para feel responsivo
+        const words = finalText.split(/(\s+)/);
+        for (const w of words) {
+          send("delta", { text: w });
+          await new Promise((r) => setTimeout(r, 12));
+        }
+
+        send("done", { reply: finalText });
+
+        // 7) Guardar respuesta del asistente
+        await supabase.from("chat_messages").insert({
+          user_id: user.id,
+          conversation_id: conversationId,
+          role: "assistant",
+          content: fullReply,
+          metadata: toolsUsed.length > 0 ? { tools: toolsUsed } : null,
+        });
+
+        // 8) Tareas en background: extraer memorias y actualizar resumen
+        // No bloqueamos la respuesta al usuario
+        Promise.resolve().then(async () => {
+          try {
+            // Recargar contexto fresco para incluir el último intercambio
+            const fresh = await loadConversationContext(supabase, conversationId!);
+
+            if (shouldExtractMemories(fresh.totalMessages)) {
+              const recent = fresh.recentMessages.map((m) => ({
+                role: m.role,
+                content: m.content,
+              }));
+              await extractAndSaveMemories(supabase, user.id, recent);
+            }
+
+            if (shouldUpdateSummary(fresh.totalMessages)) {
+              await updateConversationSummary(supabase, conversationId!);
+            }
+          } catch (err) {
+            console.error("Background tasks error:", err);
+          }
+        });
+      } catch (err) {
+        console.error("Error en /api/chat:", err);
+        send("error", {
+          message:
+            err instanceof Error ? err.message : "Error procesando el mensaje",
+        });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
 }
 
 // ============================================================
 // EJECUTORES DE LAS HERRAMIENTAS
 // ============================================================
-type SupabaseClient = ReturnType<typeof createClient>;
+type SBClient = ReturnType<typeof createClient>;
 
 async function executeFn(
   name: string,
   args: Record<string, unknown>,
   userId: string,
-  supabase: SupabaseClient
+  supabase: SBClient
 ): Promise<Record<string, unknown>> {
   try {
     switch (name) {
@@ -1753,8 +2674,16 @@ async function executeFn(
         return await registrarTransaccion("expense", args, userId, supabase);
       case "registrar_ingreso":
         return await registrarTransaccion("income", args, userId, supabase);
+      case "actualizar_transaccion":
+        return await actualizarTransaccion(args, userId, supabase);
+      case "eliminar_transaccion":
+        return await eliminarTransaccion(args, userId, supabase);
+      case "buscar_transacciones":
+        return await buscarTransacciones(args, userId, supabase);
       case "crear_tarea":
         return await crearTarea(args, userId, supabase);
+      case "completar_tarea":
+        return await completarTarea(args, userId, supabase);
       case "crear_evento":
         return await crearEvento(args, userId, supabase);
       case "crear_meta":
@@ -1763,6 +2692,8 @@ async function executeFn(
         return await consultarFinanzas(args, userId, supabase);
       case "consultar_agenda":
         return await consultarAgenda(args, userId, supabase);
+      case "registrar_memoria":
+        return await registrarMemoria(args, userId, supabase);
       default:
         return { ok: false, error: `Función desconocida: ${name}` };
     }
@@ -1772,46 +2703,106 @@ async function executeFn(
   }
 }
 
-async function registrarTransaccion(
-  type: "expense" | "income",
-  args: Record<string, unknown>,
+// ----- Categorías: helper para crear si no existe -----
+async function ensureCategory(
+  supabase: SBClient,
   userId: string,
-  supabase: SupabaseClient
-) {
-  const amount = Number(args.amount);
-  const description = (args.description as string) || "";
-  const categoryName = (args.category as string) || (type === "expense" ? "Otros gastos" : "Otros ingresos");
-  const date = parseDate(args.date as string | undefined);
+  categoryName: string,
+  type: "expense" | "income"
+): Promise<{ id: string; name: string; created: boolean } | null> {
+  if (!categoryName?.trim()) return null;
 
-  // Buscar la categoría por nombre y tipo
-  const { data: category } = await supabase
+  const cleanName = categoryName.trim();
+
+  // Buscar existente (case-insensitive)
+  const { data: existing } = await supabase
     .from("categories")
     .select("id, name")
     .eq("user_id", userId)
     .eq("type", type)
-    .ilike("name", categoryName)
+    .ilike("name", cleanName)
+    .limit(1)
+    .maybeSingle();
+
+  if (existing) return { id: existing.id, name: existing.name, created: false };
+
+  // Crear nueva con icono y color basados en el nombre
+  const { icon, color } = guessCategoryStyle(cleanName, type);
+  const { data: created, error } = await supabase
+    .from("categories")
+    .insert({
+      user_id: userId,
+      name: cleanName,
+      type,
+      icon,
+      color,
+    })
+    .select("id, name")
     .single();
 
-  let categoryId = category?.id;
-
-  // Si no existe, intenta encontrar "Otros gastos" / "Otros ingresos" como fallback
-  if (!categoryId) {
-    const fallbackName = type === "expense" ? "Otros gastos" : "Otros ingresos";
-    const { data: fb } = await supabase
-      .from("categories")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("type", type)
-      .eq("name", fallbackName)
-      .single();
-    categoryId = fb?.id;
+  if (error || !created) {
+    console.error("No pude crear categoría:", error);
+    return null;
   }
+
+  return { id: created.id, name: created.name, created: true };
+}
+
+function guessCategoryStyle(
+  name: string,
+  type: "expense" | "income"
+): { icon: string; color: string } {
+  const n = name.toLowerCase();
+  // Mapeo común
+  const map: Array<{ keys: string[]; icon: string; color: string }> = [
+    { keys: ["mercado", "super", "supermercado", "compras"], icon: "🛒", color: "#3ecf8e" },
+    { keys: ["comida", "restaurante", "almuerzo", "cena", "desayuno", "café"], icon: "🍔", color: "#f5a623" },
+    { keys: ["transporte", "uber", "gasolina", "taxi", "bus", "metro"], icon: "🚗", color: "#3ecf8e" },
+    { keys: ["hogar", "casa", "arriendo", "renta", "servicios"], icon: "🏠", color: "#7c5cff" },
+    { keys: ["salud", "medicina", "doctor", "farmacia"], icon: "💊", color: "#06b6d4" },
+    { keys: ["educación", "estudio", "curso", "libro"], icon: "📚", color: "#8b5cf6" },
+    { keys: ["entretenimiento", "cine", "netflix", "spotify", "juego"], icon: "🎬", color: "#ef4444" },
+    { keys: ["mascota", "perro", "gato", "veterinario"], icon: "🐶", color: "#f59e0b" },
+    { keys: ["ropa", "vestuario", "zapatos"], icon: "👕", color: "#ec4899" },
+    { keys: ["diezmo", "iglesia", "ofrenda"], icon: "⛪", color: "#c4a574" },
+    { keys: ["regalo", "cumpleaños"], icon: "🎁", color: "#ec4899" },
+    { keys: ["viaje", "vacaciones", "vuelo"], icon: "✈️", color: "#06b6d4" },
+    { keys: ["salario", "sueldo", "nómina"], icon: "💼", color: "#3ecf8e" },
+    { keys: ["freelance", "extra", "proyecto"], icon: "💻", color: "#7c5cff" },
+  ];
+
+  for (const m of map) {
+    if (m.keys.some((k) => n.includes(k))) return { icon: m.icon, color: m.color };
+  }
+  return type === "income"
+    ? { icon: "✨", color: "#3ecf8e" }
+    : { icon: "💸", color: "#7c5cff" };
+}
+
+// ----- registrar transacción -----
+async function registrarTransaccion(
+  type: "expense" | "income",
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  const amount = Number(args.amount);
+  if (!amount || amount <= 0) {
+    return { ok: false, error: "Monto inválido" };
+  }
+  const description = (args.description as string) || "";
+  const categoryName =
+    (args.category as string) ||
+    (type === "expense" ? "Otros gastos" : "Otros ingresos");
+  const date = parseDate(args.date as string | undefined);
+
+  const cat = await ensureCategory(supabase, userId, categoryName, type);
 
   const { data, error } = await supabase
     .from("transactions")
     .insert({
       user_id: userId,
-      category_id: categoryId,
+      category_id: cat?.id || null,
       type,
       amount,
       description,
@@ -1822,13 +2813,138 @@ async function registrarTransaccion(
     .single();
 
   if (error) return { ok: false, error: error.message };
-  return { ok: true, transaction_id: data.id, amount, category: category?.name || categoryName };
+  return {
+    ok: true,
+    transaction_id: data.id,
+    amount,
+    category: cat?.name || categoryName,
+    category_created: cat?.created || false,
+  };
 }
 
+// ----- actualizar transacción -----
+async function actualizarTransaccion(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  const id = args.transaction_id as string;
+  if (!id) return { ok: false, error: "Falta transaction_id" };
+
+  const updates: Record<string, unknown> = {};
+  if (args.amount !== undefined) updates.amount = Number(args.amount);
+  if (args.description !== undefined) updates.description = args.description;
+  if (args.date !== undefined) updates.date = parseDate(args.date as string).toISOString();
+
+  // Si cambian categoría, hay que resolverla
+  if (args.category) {
+    const { data: tx } = await supabase
+      .from("transactions")
+      .select("type")
+      .eq("id", id)
+      .eq("user_id", userId)
+      .single();
+    if (tx) {
+      const cat = await ensureCategory(
+        supabase,
+        userId,
+        args.category as string,
+        tx.type as "expense" | "income"
+      );
+      if (cat) updates.category_id = cat.id;
+    }
+  }
+
+  const { data, error } = await supabase
+    .from("transactions")
+    .update(updates)
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select()
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, transaction_id: data.id, updated: Object.keys(updates) };
+}
+
+// ----- eliminar transacción -----
+async function eliminarTransaccion(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  const id = args.transaction_id as string;
+  if (!id) return { ok: false, error: "Falta transaction_id" };
+
+  const { data, error } = await supabase
+    .from("transactions")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select()
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, deleted: data };
+}
+
+// ----- buscar transacciones -----
+async function buscarTransacciones(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  const q = (args.query as string) || "";
+  const cat = (args.category as string) || "";
+  const type = (args.type as string) || "";
+  const daysBack = Number(args.days_back) || 30;
+  const limit = Math.min(Number(args.limit) || 5, 20);
+
+  const since = new Date();
+  since.setDate(since.getDate() - daysBack);
+
+  let query = supabase
+    .from("transactions")
+    .select("id, type, amount, description, date, category:categories(name)")
+    .eq("user_id", userId)
+    .gte("date", since.toISOString())
+    .order("date", { ascending: false })
+    .limit(limit);
+
+  if (q) query = query.ilike("description", `%${q}%`);
+  if (type === "expense" || type === "income") query = query.eq("type", type);
+
+  const { data, error } = await query;
+  if (error) return { ok: false, error: error.message };
+
+  let results = data || [];
+  if (cat) {
+    results = results.filter((r: { category?: { name?: string } | { name?: string }[] | null }) => {
+      const c = r.category;
+      const name = Array.isArray(c) ? c[0]?.name : c?.name;
+      return name?.toLowerCase().includes(cat.toLowerCase());
+    });
+  }
+
+  return {
+    ok: true,
+    count: results.length,
+    transactions: results.map((r) => ({
+      id: r.id,
+      type: r.type,
+      amount: r.amount,
+      description: r.description,
+      date: r.date,
+      category: Array.isArray(r.category) ? r.category[0]?.name : (r.category as { name?: string } | null)?.name,
+    })),
+  };
+}
+
+// ----- crear tarea -----
 async function crearTarea(
   args: Record<string, unknown>,
   userId: string,
-  supabase: SupabaseClient
+  supabase: SBClient
 ) {
   const { data, error } = await supabase
     .from("tasks")
@@ -1848,10 +2964,46 @@ async function crearTarea(
   return { ok: true, task_id: data.id, title: data.title };
 }
 
+// ----- completar tarea -----
+async function completarTarea(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  let id = args.task_id as string | undefined;
+
+  if (!id && args.title_search) {
+    const { data: found } = await supabase
+      .from("tasks")
+      .select("id")
+      .eq("user_id", userId)
+      .neq("status", "completed")
+      .ilike("title", `%${args.title_search}%`)
+      .order("due_date", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    id = found?.id;
+  }
+
+  if (!id) return { ok: false, error: "No encontré la tarea" };
+
+  const { data, error } = await supabase
+    .from("tasks")
+    .update({ status: "completed", completed_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .select()
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, task_id: data.id, title: data.title };
+}
+
+// ----- crear evento -----
 async function crearEvento(
   args: Record<string, unknown>,
   userId: string,
-  supabase: SupabaseClient
+  supabase: SBClient
 ) {
   const start = parseDate(args.start_time as string);
   const end = parseDate(args.end_time as string);
@@ -1875,10 +3027,11 @@ async function crearEvento(
   return { ok: true, event_id: data.id, title: data.title };
 }
 
+// ----- crear meta -----
 async function crearMeta(
   args: Record<string, unknown>,
   userId: string,
-  supabase: SupabaseClient
+  supabase: SBClient
 ) {
   const { data, error } = await supabase
     .from("goals")
@@ -1896,28 +3049,55 @@ async function crearMeta(
   return { ok: true, goal_id: data.id, name: data.name };
 }
 
+// ----- consultar finanzas -----
 async function consultarFinanzas(
   args: Record<string, unknown>,
   userId: string,
-  supabase: SupabaseClient
+  supabase: SBClient
 ) {
   const period = (args.period as string) || "month";
   const type = (args.type as string) || "all";
+  const filterCategory = args.category as string | undefined;
 
-  let start: Date, end: Date;
   const now = new Date();
+  let start: Date;
+  let end: Date;
 
-  if (period === "today") ({ start, end } = getDayRange(now));
-  else if (period === "week") {
-    start = new Date(now);
-    start.setDate(now.getDate() - 7);
-    end = now;
-  } else if (period === "year") {
-    start = new Date(now.getFullYear(), 0, 1);
-    end = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
-  } else ({ start, end } = getMonthRange(now));
+  switch (period) {
+    case "today":
+      ({ start, end } = getDayRange(now));
+      break;
+    case "yesterday": {
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      ({ start, end } = getDayRange(yesterday));
+      break;
+    }
+    case "week":
+      start = new Date(now);
+      start.setDate(now.getDate() - 7);
+      end = now;
+      break;
+    case "last_30_days":
+      start = new Date(now);
+      start.setDate(now.getDate() - 30);
+      end = now;
+      break;
+    case "last_month": {
+      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      ({ start, end } = getMonthRange(lastMonth));
+      break;
+    }
+    case "year":
+      start = new Date(now.getFullYear(), 0, 1);
+      end = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
+      break;
+    case "month":
+    default:
+      ({ start, end } = getMonthRange(now));
+  }
 
-  const { data: txs } = await supabase
+  let query = supabase
     .from("transactions")
     .select("type, amount, description, date, category:categories(name)")
     .eq("user_id", userId)
@@ -1925,26 +3105,49 @@ async function consultarFinanzas(
     .lte("date", end.toISOString())
     .order("date", { ascending: false });
 
-  const transactions = txs || [];
+  const { data: txs } = await query;
+  let transactions = txs || [];
+
+  if (filterCategory) {
+    transactions = transactions.filter((t: { category?: { name?: string } | { name?: string }[] | null }) => {
+      const c = t.category;
+      const name = Array.isArray(c) ? c[0]?.name : c?.name;
+      return name?.toLowerCase().includes(filterCategory.toLowerCase());
+    });
+  }
+
   const incomes = transactions.filter((t) => t.type === "income");
   const expenses = transactions.filter((t) => t.type === "expense");
   const totalIncome = incomes.reduce((s, t) => s + Number(t.amount), 0);
   const totalExpense = expenses.reduce((s, t) => s + Number(t.amount), 0);
 
-  // Por categoría
   const byCategory: Record<string, number> = {};
   for (const t of expenses) {
-    type CategoryRel = { name?: string } | { name?: string }[] | null | undefined;
-    const catRaw = (t as { category?: CategoryRel }).category;
+    type CatRel = { name?: string } | { name?: string }[] | null | undefined;
+    const catRaw = (t as { category?: CatRel }).category;
     const catName = Array.isArray(catRaw)
       ? catRaw[0]?.name || "Sin categoría"
       : catRaw?.name || "Sin categoría";
     byCategory[catName] = (byCategory[catName] || 0) + Number(t.amount);
   }
 
+  // Días transcurridos del periodo (útil para "vas en X% del mes")
+  const daysElapsed = Math.max(
+    1,
+    Math.ceil((Math.min(now.getTime(), end.getTime()) - start.getTime()) / 86400000)
+  );
+  const daysTotal = Math.max(
+    1,
+    Math.ceil((end.getTime() - start.getTime()) / 86400000)
+  );
+
   return {
     ok: true,
     period,
+    period_start: start.toISOString(),
+    period_end: end.toISOString(),
+    days_elapsed: daysElapsed,
+    days_total: daysTotal,
     type,
     total_income: totalIncome,
     total_expense: totalExpense,
@@ -1960,16 +3163,18 @@ async function consultarFinanzas(
   };
 }
 
+// ----- consultar agenda -----
 async function consultarAgenda(
   args: Record<string, unknown>,
   userId: string,
-  supabase: SupabaseClient
+  supabase: SBClient
 ) {
   const period = (args.period as string) || "today";
   const include = (args.include as string) || "all";
 
   const now = new Date();
-  let start: Date, end: Date;
+  let start: Date;
+  let end: Date;
 
   if (period === "tomorrow") {
     const tomorrow = new Date(now);
@@ -1988,7 +3193,7 @@ async function consultarAgenda(
   if (include === "tasks" || include === "all") {
     const { data: tasks } = await supabase
       .from("tasks")
-      .select("title, due_date, priority, status")
+      .select("id, title, due_date, priority, status")
       .eq("user_id", userId)
       .neq("status", "completed")
       .order("due_date", { ascending: true })
@@ -1999,7 +3204,7 @@ async function consultarAgenda(
   if (include === "events" || include === "all") {
     const { data: events } = await supabase
       .from("events")
-      .select("title, start_time, end_time, type, location")
+      .select("id, title, start_time, end_time, type, location")
       .eq("user_id", userId)
       .gte("start_time", start.toISOString())
       .lte("start_time", end.toISOString())
@@ -2007,6 +3212,36 @@ async function consultarAgenda(
     result.events = events || [];
   }
 
+  return result;
+}
+
+// ----- registrar memoria -----
+async function registrarMemoria(
+  args: Record<string, unknown>,
+  userId: string,
+  supabase: SBClient
+) {
+  const category = args.category as MemoryCategory;
+  const fact = args.fact as string;
+
+  const validCategories: MemoryCategory[] = [
+    "identity",
+    "financial",
+    "preferences",
+    "goals",
+    "context",
+    "relationships",
+    "faith",
+  ];
+
+  if (!validCategories.includes(category)) {
+    return { ok: false, error: `Categoría inválida: ${category}` };
+  }
+  if (!fact || fact.length < 5) {
+    return { ok: false, error: "Hecho muy corto" };
+  }
+
+  const result = await saveMemory(supabase, userId, category, fact, "user_set");
   return result;
 }
 
@@ -2113,14 +3348,14 @@ import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
-  title: "Finanzas y Tiempo",
-  description: "Control personal de finanzas y tiempo con asistente IA",
-  applicationName: "Finanzas y Tiempo",
+  title: "Mayordomo",
+  description: "Tu mayordomo personal: dinero, tiempo, metas y vida en orden.",
+  applicationName: "Mayordomo",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "F&T",
+    title: "Mayordomo",
   },
   formatDetection: { telephone: false },
   icons: {
@@ -2133,7 +3368,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0b",
+  themeColor: "#0b0f0e",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -2171,11 +3406,15 @@ export default function HomePage() {
             <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
-            <span className="font-semibold text-fg">Finanzas y Tiempo</span>
+            <span className="font-semibold text-fg">Mayordomo</span>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/login" className="btn-ghost text-sm">Entrar</Link>
-            <Link href="/signup" className="btn-primary text-sm">Empezar</Link>
+            <Link href="/login" className="btn-ghost text-sm">
+              Entrar
+            </Link>
+            <Link href="/signup" className="btn-primary text-sm">
+              Empezar
+            </Link>
           </div>
         </div>
       </nav>
@@ -2185,15 +3424,16 @@ export default function HomePage() {
         <div className="max-w-4xl mx-auto text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-subtle border border-accent/20 text-accent text-xs font-medium mb-6">
             <Sparkles className="w-3 h-3" />
-            Tu asistente personal con IA
+            Tu mayordomo personal con IA
           </div>
           <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-fg mb-6">
-            Controla tu dinero <br />
-            y tu tiempo. <span className="text-accent">Hablando.</span>
+            Tu plata y tu tiempo. <br />
+            <span className="text-accent">En orden.</span>
           </h1>
           <p className="text-lg text-fg-muted max-w-xl mx-auto mb-10">
-            Una sola app, sin formularios complicados. Le hablas como a un amigo y
-            ella organiza tus gastos, ingresos, tareas y agenda por ti.
+            Le hablas natural y él se encarga. Registra tus gastos, tus eventos,
+            tus metas. Te recuerda quién eres, cómo gastas, qué te falta. Como
+            un mayordomo digital que vive en tu bolsillo.
           </p>
           <div className="flex items-center justify-center gap-3">
             <Link href="/signup" className="btn-primary text-base px-6 py-3">
@@ -2212,23 +3452,23 @@ export default function HomePage() {
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
             <FeatureCard
               icon={<MessageSquare className="w-5 h-5" />}
-              title="Chat con IA"
-              desc="Hablas natural. 'Gasté 20 mil en almuerzo' y listo."
+              title="Hablas, él anota"
+              desc="“Gasté 25 mil en almuerzo” y listo. Sin formularios."
             />
             <FeatureCard
               icon={<Wallet className="w-5 h-5" />}
-              title="Finanzas"
-              desc="Gastos, ingresos, presupuestos y reportes claros."
+              title="Tu plata, clara"
+              desc="Gastos, ingresos, presupuestos y diezmo en un solo lugar."
             />
             <FeatureCard
               icon={<Clock className="w-5 h-5" />}
-              title="Tiempo"
-              desc="Tareas, eventos y bloques de trabajo."
+              title="Tu tiempo, tuyo"
+              desc="Tareas, eventos, recordatorios y bloques de trabajo."
             />
             <FeatureCard
               icon={<Target className="w-5 h-5" />}
-              title="Metas"
-              desc="Define objetivos y mide tu progreso real."
+              title="Tus metas, vivas"
+              desc="Define lo que quieres lograr y mide tu progreso real."
             />
           </div>
         </div>
@@ -2280,6 +3520,7 @@ import {
   Settings,
   Sparkles,
   LogOut,
+  Brain,
 } from "lucide-react";
 
 const links = [
@@ -2310,7 +3551,7 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
           <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
             <Sparkles className="w-4 h-4 text-white" />
           </div>
-          <span className="font-semibold">Finanzas & Tiempo</span>
+          <span className="font-semibold">Mayordomo</span>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1">
@@ -2336,6 +3577,18 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
         </nav>
 
         <div className="border-t border-border p-3">
+          <Link
+            href="/configuracion/memoria"
+            className={cn(
+              "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors mb-1",
+              pathname.startsWith("/configuracion/memoria")
+                ? "bg-accent-subtle text-accent"
+                : "text-fg-muted hover:text-fg hover:bg-bg-hover"
+            )}
+          >
+            <Brain className="w-4 h-4" />
+            Recuerdos
+          </Link>
           <Link
             href="/configuracion"
             className={cn(
@@ -2368,7 +3621,7 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
             <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
-            <span className="font-semibold text-sm">Finanzas & Tiempo</span>
+            <span className="font-semibold text-sm">Mayordomo</span>
           </div>
           <Link href="/configuracion" className="btn-ghost p-2">
             <Settings className="w-4 h-4" />
@@ -2406,79 +3659,236 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
 <file path="src/components/chat/ChatInterface.tsx">
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Send, Sparkles, Loader2 } from "lucide-react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Send,
+  Sparkles,
+  Loader2,
+  Plus,
+  MessageSquare,
+  Check,
+  Wallet,
+  Calendar,
+  Target,
+  Brain,
+  Trash2,
+  Pencil,
+  Search,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ChatMessage } from "@/types";
 
 interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
+  tools?: Array<{ name: string; result: { ok?: boolean; [key: string]: unknown } }>;
+  isStreaming?: boolean;
+}
+
+interface ConversationItem {
+  id: string;
+  title: string;
+  last_message_at: string;
+  message_count: number;
+}
+
+interface Props {
+  initialMessages: Array<{ id: string; role: string; content: string; created_at: string }>;
+  initialConversationId: string | null;
+  conversations: ConversationItem[];
 }
 
 const SUGGESTIONS = [
   "Gasté 25 mil en almuerzo",
-  "Me pagaron el salario",
+  "Me pagaron el sueldo",
   "¿Cómo voy este mes?",
-  "Mañana a las 3pm reunión con equipo",
-  "Quiero ahorrar 5 millones para el viaje",
+  "Mañana 3pm reunión con el equipo",
+  "Quiero ahorrar 5 millones para diciembre",
   "¿Qué tengo hoy?",
 ];
 
-export function ChatInterface({ initialMessages }: { initialMessages: ChatMessage[] }) {
+export function ChatInterface({
+  initialMessages,
+  initialConversationId,
+  conversations,
+}: Props) {
+  const router = useRouter();
   const [messages, setMessages] = useState<Message[]>(
-    initialMessages.map((m) => ({ id: m.id, role: m.role as "user" | "assistant", content: m.content }))
+    initialMessages.map((m) => ({
+      id: m.id,
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    }))
   );
+  const [conversationId, setConversationId] = useState<string | null>(initialConversationId);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const scrollToBottom = useCallback((smooth = true) => {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: smooth ? "smooth" : "auto",
+      });
+    });
+  }, []);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, loading]);
+    scrollToBottom(false);
+  }, [scrollToBottom]);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages.length, loading, scrollToBottom]);
+
+  // Auto-grow textarea
+  useEffect(() => {
+    const ta = inputRef.current;
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 160) + "px";
+  }, [input]);
 
   const sendMessage = async (text: string) => {
     if (!text.trim() || loading) return;
 
-    const userMsg: Message = { id: crypto.randomUUID(), role: "user", content: text };
-    setMessages((prev) => [...prev, userMsg]);
+    // Vibración suave en mobile (haptic feel)
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate(8);
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const userMsg: Message = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: text,
+    };
+    const assistantId = crypto.randomUUID();
+    const assistantMsg: Message = {
+      id: assistantId,
+      role: "assistant",
+      content: "",
+      isStreaming: true,
+      tools: [],
+    };
+
+    setMessages((prev) => [...prev, userMsg, assistantMsg]);
     setInput("");
     setLoading(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          history: messages.slice(-10).map((m) => ({ role: m.role, content: m.content })),
-        }),
+        body: JSON.stringify({ message: text, conversation_id: conversationId }),
+        signal: controller.signal,
       });
 
-      if (!res.ok) throw new Error("Error en la conversación");
-      const data = await res.json();
+      if (!res.ok || !res.body) {
+        const errText = await res.text().catch(() => "Error desconocido");
+        throw new Error(errText);
+      }
 
-      const assistantMsg: Message = {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: data.reply || "...",
-      };
-      setMessages((prev) => [...prev, assistantMsg]);
+      // Parser SSE simple
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const events = buffer.split("\n\n");
+        buffer = events.pop() || "";
+
+        for (const ev of events) {
+          if (!ev.trim()) continue;
+          const lines = ev.split("\n");
+          let eventName = "message";
+          let dataStr = "";
+          for (const line of lines) {
+            if (line.startsWith("event: ")) eventName = line.slice(7).trim();
+            else if (line.startsWith("data: ")) dataStr += line.slice(6);
+          }
+          if (!dataStr) continue;
+
+          let payload: Record<string, unknown>;
+          try {
+            payload = JSON.parse(dataStr);
+          } catch {
+            continue;
+          }
+
+          if (eventName === "meta") {
+            if (payload.conversation_id && !conversationId) {
+              setConversationId(payload.conversation_id as string);
+            }
+          } else if (eventName === "tool") {
+            const toolEntry = {
+              name: payload.name as string,
+              result: payload.result as { ok?: boolean; [key: string]: unknown },
+            };
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, tools: [...(m.tools || []), toolEntry] }
+                  : m
+              )
+            );
+          } else if (eventName === "delta") {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, content: m.content + (payload.text as string) }
+                  : m
+              )
+            );
+          } else if (eventName === "done") {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, content: payload.reply as string, isStreaming: false }
+                  : m
+              )
+            );
+          } else if (eventName === "error") {
+            throw new Error(payload.message as string || "Error en stream");
+          }
+        }
+      }
     } catch (err) {
+      if ((err as Error).name === "AbortError") return;
       console.error(err);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: "Hubo un problema. ¿Puedes intentar de nuevo?",
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content: "Hubo un problema. ¿Intentamos de nuevo?",
+                isStreaming: false,
+              }
+            : m
+        )
+      );
     } finally {
       setLoading(false);
+      abortRef.current = null;
       inputRef.current?.focus();
+      // Refrescar sidebar de conversaciones (para que aparezca la nueva)
+      router.refresh();
     }
   };
 
@@ -2494,56 +3904,128 @@ export function ChatInterface({ initialMessages }: { initialMessages: ChatMessag
     }
   };
 
+  const startNewConversation = () => {
+    setMessages([]);
+    setConversationId(null);
+    inputRef.current?.focus();
+  };
+
   const isEmpty = messages.length === 0;
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Mensajes */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
-        {isEmpty ? (
-          <EmptyChat onSuggestion={sendMessage} />
-        ) : (
-          <div className="max-w-3xl mx-auto space-y-4">
-            {messages.map((msg) => (
-              <MessageBubble key={msg.id} message={msg} />
-            ))}
-            {loading && (
-              <div className="flex items-center gap-2 text-fg-muted text-sm pl-12">
-                <span className="flex gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft" style={{ animationDelay: "150ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft" style={{ animationDelay: "300ms" }} />
-                </span>
-                Nova está pensando
-              </div>
-            )}
-          </div>
+    <div className="flex h-full">
+      {/* Sidebar de conversaciones */}
+      <aside
+        className={cn(
+          "border-r border-border bg-bg-elevated flex-col transition-all",
+          showHistory ? "flex w-64" : "hidden md:flex md:w-56"
         )}
-      </div>
+      >
+        <div className="p-3 border-b border-border">
+          <button
+            onClick={startNewConversation}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-md bg-bg-subtle hover:bg-bg-hover text-sm text-fg transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Nueva conversación
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-2">
+          {conversations.length === 0 ? (
+            <p className="text-xs text-fg-subtle px-2 py-4 text-center">
+              Sin conversaciones aún
+            </p>
+          ) : (
+            conversations.map((c) => (
+              <Link
+                key={c.id}
+                href={`/chat?c=${c.id}`}
+                className={cn(
+                  "block px-3 py-2 rounded-md text-sm mb-1 transition-colors truncate",
+                  conversationId === c.id
+                    ? "bg-accent-subtle text-accent"
+                    : "text-fg-muted hover:text-fg hover:bg-bg-hover"
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span className="truncate">{c.title}</span>
+                </div>
+                <p className="text-[10px] text-fg-subtle ml-5.5 mt-0.5">
+                  {formatRelative(c.last_message_at)} · {c.message_count} msgs
+                </p>
+              </Link>
+            ))
+          )}
+        </div>
+      </aside>
 
-      {/* Input */}
-      <div className="border-t border-border bg-bg-elevated px-4 md:px-8 py-3 safe-bottom">
-        <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
-          <div className="flex items-end gap-2 bg-bg-subtle border border-border rounded-xl p-2 focus-within:border-accent transition-colors">
-            <textarea
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Escribe lo que pasó..."
-              rows={1}
-              className="flex-1 bg-transparent resize-none px-2 py-1.5 text-sm text-fg placeholder:text-fg-subtle focus:outline-none max-h-32"
-              autoFocus
-            />
-            <button
-              type="submit"
-              disabled={loading || !input.trim()}
-              className="w-9 h-9 rounded-md bg-accent text-white flex items-center justify-center disabled:opacity-30 hover:bg-accent-hover transition-colors flex-shrink-0"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            </button>
-          </div>
-        </form>
+      {/* Área principal */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header móvil */}
+        <div className="md:hidden flex items-center justify-between px-4 h-12 border-b border-border">
+          <button
+            onClick={() => setShowHistory((v) => !v)}
+            className="text-sm text-fg-muted"
+          >
+            {showHistory ? "Ocultar" : "Conversaciones"}
+          </button>
+          <button onClick={startNewConversation} className="text-sm text-accent">
+            <Plus className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Mensajes */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
+          {isEmpty ? (
+            <EmptyChat onSuggestion={sendMessage} />
+          ) : (
+            <div className="max-w-3xl mx-auto space-y-4">
+              {messages.map((msg) => (
+                <MessageBubble key={msg.id} message={msg} />
+              ))}
+              {loading && messages[messages.length - 1]?.isStreaming && !messages[messages.length - 1]?.content && (
+                <div className="flex items-center gap-2 text-fg-muted text-sm pl-12">
+                  <ThinkingDots />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Input */}
+        <div className="border-t border-border bg-bg-elevated px-4 md:px-8 py-3 safe-bottom">
+          <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
+            <div className="flex items-end gap-2 bg-bg-subtle border border-border rounded-xl p-2 focus-within:border-accent transition-colors">
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Cuéntame qué pasó..."
+                rows={1}
+                className="flex-1 bg-transparent resize-none px-2 py-1.5 text-sm text-fg placeholder:text-fg-subtle focus:outline-none max-h-40"
+                autoFocus
+                disabled={loading}
+              />
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                className="w-9 h-9 rounded-md bg-accent text-white flex items-center justify-center disabled:opacity-30 hover:bg-accent-hover transition-colors flex-shrink-0"
+                aria-label="Enviar"
+              >
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+            <p className="text-[10px] text-fg-subtle text-center mt-2">
+              Mayordomo registra y consulta. Lo que digas se guarda en tus datos.
+            </p>
+          </form>
+        </div>
       </div>
     </div>
   );
@@ -2552,23 +4034,110 @@ export function ChatInterface({ initialMessages }: { initialMessages: ChatMessag
 function MessageBubble({ message }: { message: Message }) {
   const isUser = message.role === "user";
   return (
-    <div className={cn("flex gap-3 animate-slide-up", isUser ? "justify-end" : "justify-start")}>
+    <div
+      className={cn(
+        "flex gap-3 animate-slide-up",
+        isUser ? "justify-end" : "justify-start"
+      )}
+    >
       {!isUser && (
         <div className="w-8 h-8 rounded-full bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center flex-shrink-0">
           <Sparkles className="w-4 h-4 text-white" />
         </div>
       )}
-      <div
-        className={cn(
-          "max-w-[80%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap",
-          isUser
-            ? "bg-accent text-white rounded-br-md"
-            : "bg-bg-elevated border border-border text-fg rounded-bl-md"
+      <div className={cn("max-w-[85%]", isUser ? "items-end" : "items-start")}>
+        {/* Tools usadas (chips antes del mensaje) */}
+        {!isUser && message.tools && message.tools.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mb-1.5">
+            {message.tools.map((t, i) => (
+              <ToolChip key={i} name={t.name} ok={t.result?.ok !== false} />
+            ))}
+          </div>
         )}
-      >
-        {message.content}
+        <div
+          className={cn(
+            "rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap break-words",
+            isUser
+              ? "bg-accent text-white rounded-br-md"
+              : "bg-bg-elevated border border-border text-fg rounded-bl-md"
+          )}
+        >
+          {message.content}
+          {message.isStreaming && message.content.length > 0 && (
+            <span className="inline-block w-1 h-4 bg-fg-muted ml-0.5 animate-pulse-soft align-middle" />
+          )}
+        </div>
       </div>
     </div>
+  );
+}
+
+const TOOL_LABELS: Record<string, { label: string; icon: React.ReactNode; tone: string }> = {
+  registrar_gasto: { label: "Gasto registrado", icon: <Wallet className="w-3 h-3" />, tone: "success" },
+  registrar_ingreso: { label: "Ingreso registrado", icon: <Wallet className="w-3 h-3" />, tone: "success" },
+  actualizar_transaccion: { label: "Movimiento actualizado", icon: <Pencil className="w-3 h-3" />, tone: "neutral" },
+  eliminar_transaccion: { label: "Movimiento eliminado", icon: <Trash2 className="w-3 h-3" />, tone: "warning" },
+  buscar_transacciones: { label: "Buscando", icon: <Search className="w-3 h-3" />, tone: "neutral" },
+  crear_tarea: { label: "Tarea creada", icon: <Check className="w-3 h-3" />, tone: "success" },
+  completar_tarea: { label: "Tarea hecha", icon: <Check className="w-3 h-3" />, tone: "success" },
+  crear_evento: { label: "Evento creado", icon: <Calendar className="w-3 h-3" />, tone: "success" },
+  crear_meta: { label: "Meta creada", icon: <Target className="w-3 h-3" />, tone: "success" },
+  consultar_finanzas: { label: "Mirando tus finanzas", icon: <Wallet className="w-3 h-3" />, tone: "neutral" },
+  consultar_agenda: { label: "Mirando agenda", icon: <Calendar className="w-3 h-3" />, tone: "neutral" },
+  registrar_memoria: { label: "Recordando", icon: <Brain className="w-3 h-3" />, tone: "neutral" },
+};
+
+function ToolChip({ name, ok }: { name: string; ok: boolean }) {
+  const t = TOOL_LABELS[name] || { label: name, icon: null, tone: "neutral" };
+  const toneClass =
+    !ok
+      ? "bg-danger/10 text-danger border-danger/20"
+      : t.tone === "success"
+      ? "bg-success/10 text-success border-success/20"
+      : t.tone === "warning"
+      ? "bg-warning/10 text-warning border-warning/20"
+      : "bg-bg-hover text-fg-muted border-border";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] border font-medium",
+        toneClass
+      )}
+    >
+      {t.icon}
+      {t.label}
+    </span>
+  );
+}
+
+function ThinkingDots() {
+  const messages = [
+    "Pensando",
+    "Calculando",
+    "Buscando en tus datos",
+    "Anotando",
+    "Revisando",
+  ];
+  const [idx, setIdx] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setIdx((i) => (i + 1) % messages.length), 1500);
+    return () => clearInterval(id);
+  }, [messages.length]);
+  return (
+    <>
+      <span className="flex gap-1">
+        <span className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft" />
+        <span
+          className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft"
+          style={{ animationDelay: "150ms" }}
+        />
+        <span
+          className="w-1.5 h-1.5 rounded-full bg-fg-muted animate-pulse-soft"
+          style={{ animationDelay: "300ms" }}
+        />
+      </span>
+      {messages[idx]}…
+    </>
   );
 }
 
@@ -2578,9 +4147,9 @@ function EmptyChat({ onSuggestion }: { onSuggestion: (text: string) => void }) {
       <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center mx-auto mb-5">
         <Sparkles className="w-7 h-7 text-white" />
       </div>
-      <h2 className="text-2xl font-semibold mb-2">Hola, soy Nova</h2>
+      <h2 className="text-2xl font-semibold mb-2">Hola, soy Mayordomo</h2>
       <p className="text-fg-muted mb-8">
-        Háblame natural. Yo organizo tu dinero y tu tiempo por ti.
+        Cuéntame qué pasó. Yo me encargo de organizar tu plata y tu tiempo.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-xl mx-auto">
         {SUGGESTIONS.map((s) => (
@@ -2595,6 +4164,21 @@ function EmptyChat({ onSuggestion }: { onSuggestion: (text: string) => void }) {
       </div>
     </div>
   );
+}
+
+function formatRelative(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const diffMs = now.getTime() - d.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffHr = Math.floor(diffMs / 3600000);
+  const diffDay = Math.floor(diffMs / 86400000);
+
+  if (diffMin < 1) return "ahora";
+  if (diffMin < 60) return `${diffMin}m`;
+  if (diffHr < 24) return `${diffHr}h`;
+  if (diffDay < 7) return `${diffDay}d`;
+  return d.toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
 }
 </file>
 
@@ -3793,13 +5377,13 @@ export const gemini = new GoogleGenerativeAI(apiKey || "");
 export const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 // ============================================================
-// FUNCTION DECLARATIONS - lo que la IA puede hacer
+// FUNCTION DECLARATIONS - lo que Mayordomo puede hacer
 // ============================================================
 export const tools: FunctionDeclaration[] = [
   {
     name: "registrar_gasto",
     description:
-      "Registra un gasto del usuario. Úsalo cuando el usuario diga algo como 'gasté X en Y', 'pagué X', 'compré Y por X', 'me costó X', etc.",
+      "Registra un gasto del usuario. Úsalo cuando el usuario diga 'gasté X en Y', 'pagué X', 'compré Y', 'me costó X'. Si la categoría no existe, será creada automáticamente; no falles ni preguntes.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
@@ -3809,17 +5393,15 @@ export const tools: FunctionDeclaration[] = [
         },
         description: {
           type: SchemaType.STRING,
-          description: "Descripción corta y clara del gasto (ej: 'Almuerzo en restaurante')",
+          description: "Descripción corta y clara (ej: 'Almuerzo en restaurante')",
         },
         category: {
           type: SchemaType.STRING,
-          description:
-            "Categoría sugerida: Comida, Transporte, Hogar, Entretenimiento, Salud, Educación, Otros gastos",
+          description: "Categoría sugerida. Si no es una existente, se creará. Ejemplos: Comida, Transporte, Hogar, Entretenimiento, Salud, Educación, Mercado, Mascotas, Diezmo, Otros gastos",
         },
         date: {
           type: SchemaType.STRING,
-          description:
-            "Fecha en ISO 8601 (YYYY-MM-DDTHH:mm:ssZ). Si no se especifica, usar 'now'.",
+          description: "Fecha en ISO 8601 o 'now'. Si no se especifica, usar 'now'.",
         },
       },
       required: ["amount", "description", "category"],
@@ -3828,7 +5410,7 @@ export const tools: FunctionDeclaration[] = [
   {
     name: "registrar_ingreso",
     description:
-      "Registra un ingreso. Úsalo cuando el usuario diga 'me pagaron X', 'recibí X', 'me entró X', 'gané X', etc.",
+      "Registra un ingreso. Úsalo cuando el usuario diga 'me pagaron X', 'recibí X', 'me entró X', 'gané X'.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
@@ -3836,7 +5418,7 @@ export const tools: FunctionDeclaration[] = [
         description: { type: SchemaType.STRING, description: "Descripción corta" },
         category: {
           type: SchemaType.STRING,
-          description: "Categoría: Salario, Freelance, Otros ingresos",
+          description: "Categoría: Salario, Freelance, Otros ingresos. Si no existe, se crea.",
         },
         date: { type: SchemaType.STRING, description: "Fecha ISO 8601 o 'now'" },
       },
@@ -3844,26 +5426,60 @@ export const tools: FunctionDeclaration[] = [
     },
   },
   {
+    name: "actualizar_transaccion",
+    description:
+      "Actualiza un gasto o ingreso ya registrado. Úsalo si el usuario corrige algo: 'el almuerzo no fueron 25 sino 28 mil', 'el de ayer cámbialo a transporte'. Si no tienes el ID, primero usa buscar_transacciones.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        transaction_id: { type: SchemaType.STRING, description: "ID de la transacción a actualizar" },
+        amount: { type: SchemaType.NUMBER, description: "Nuevo monto (opcional)" },
+        description: { type: SchemaType.STRING, description: "Nueva descripción (opcional)" },
+        category: { type: SchemaType.STRING, description: "Nueva categoría (opcional)" },
+        date: { type: SchemaType.STRING, description: "Nueva fecha ISO 8601 (opcional)" },
+      },
+      required: ["transaction_id"],
+    },
+  },
+  {
+    name: "eliminar_transaccion",
+    description:
+      "Elimina un gasto o ingreso. Úsalo cuando el usuario diga 'borra el almuerzo', 'el último gasto no era mío'. Pide confirmación implícita haciendo la eliminación y mencionándolo en la respuesta.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        transaction_id: { type: SchemaType.STRING, description: "ID de la transacción" },
+      },
+      required: ["transaction_id"],
+    },
+  },
+  {
+    name: "buscar_transacciones",
+    description:
+      "Busca transacciones por descripción, categoría o monto. Úsalo cuando el usuario dice 'el último gasto', 'aquel pago de 80 mil', 'mis comidas de la semana'.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        query: { type: SchemaType.STRING, description: "Texto a buscar en la descripción (opcional)" },
+        category: { type: SchemaType.STRING, description: "Filtrar por categoría (opcional)" },
+        type: { type: SchemaType.STRING, description: "'expense' o 'income' (opcional)" },
+        days_back: { type: SchemaType.NUMBER, description: "Cuántos días atrás buscar (default 30)" },
+        limit: { type: SchemaType.NUMBER, description: "Máximo a devolver (default 5)" },
+      },
+    },
+  },
+  {
     name: "crear_tarea",
     description:
-      "Crea una tarea o pendiente. Úsalo cuando el usuario diga 'tengo que hacer X', 'recuérdame X', 'pendiente: X', etc.",
+      "Crea una tarea o pendiente. Úsalo cuando el usuario diga 'tengo que hacer X', 'recuérdame X', 'pendiente: X'.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
         title: { type: SchemaType.STRING, description: "Título de la tarea" },
         description: { type: SchemaType.STRING, description: "Detalles opcionales" },
-        due_date: {
-          type: SchemaType.STRING,
-          description: "Fecha límite ISO 8601 si se menciona",
-        },
-        priority: {
-          type: SchemaType.STRING,
-          description: "low, medium, high, urgent",
-        },
-        estimated_minutes: {
-          type: SchemaType.NUMBER,
-          description: "Duración estimada en minutos si se menciona",
-        },
+        due_date: { type: SchemaType.STRING, description: "Fecha límite ISO 8601 si se menciona" },
+        priority: { type: SchemaType.STRING, description: "low, medium, high, urgent" },
+        estimated_minutes: { type: SchemaType.NUMBER, description: "Duración estimada en minutos" },
       },
       required: ["title"],
     },
@@ -3871,16 +5487,13 @@ export const tools: FunctionDeclaration[] = [
   {
     name: "crear_evento",
     description:
-      "Crea un evento, reunión o bloque de tiempo en el calendario. Úsalo cuando el usuario mencione 'mañana a las X tengo Y', 'reunión el viernes', 'bloquear de X a Y para hacer Z', etc.",
+      "Crea un evento o reunión en el calendario. Úsalo para 'mañana a las X tengo Y', 'reunión el viernes', 'bloquear de X a Y'.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
         title: { type: SchemaType.STRING, description: "Título del evento" },
-        start_time: {
-          type: SchemaType.STRING,
-          description: "Hora de inicio en ISO 8601",
-        },
-        end_time: { type: SchemaType.STRING, description: "Hora de fin en ISO 8601" },
+        start_time: { type: SchemaType.STRING, description: "Hora de inicio ISO 8601" },
+        end_time: { type: SchemaType.STRING, description: "Hora de fin ISO 8601" },
         type: {
           type: SchemaType.STRING,
           description: "event, meeting, work_block, personal, reminder",
@@ -3894,7 +5507,7 @@ export const tools: FunctionDeclaration[] = [
   {
     name: "crear_meta",
     description:
-      "Crea una meta financiera (ahorro, viaje, compra, etc). Úsalo cuando el usuario diga 'quiero ahorrar X para Y', 'mi meta es X', etc.",
+      "Crea una meta financiera. Úsalo para 'quiero ahorrar X para Y', 'mi meta es X'.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
@@ -3909,17 +5522,21 @@ export const tools: FunctionDeclaration[] = [
   {
     name: "consultar_finanzas",
     description:
-      "Consulta el estado financiero del usuario (gastos, ingresos, balance, presupuesto). Úsalo cuando pregunten '¿cuánto he gastado?', '¿en qué se me va el dinero?', '¿cómo voy este mes?', etc.",
+      "Consulta el estado financiero del usuario (gastos, ingresos, balance, presupuesto, por categoría). Úsalo cuando pregunten '¿cuánto he gastado?', '¿cómo voy?', '¿en qué se me va el dinero?'.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
         period: {
           type: SchemaType.STRING,
-          description: "Periodo: 'today', 'week', 'month', 'year'",
+          description: "'today', 'yesterday', 'week', 'month' (mes calendario actual), 'last_30_days', 'last_month', 'year'",
         },
         type: {
           type: SchemaType.STRING,
           description: "'expenses', 'income', 'balance', 'by_category', 'all'",
+        },
+        category: {
+          type: SchemaType.STRING,
+          description: "Filtrar por categoría específica (opcional)",
         },
       },
       required: ["period", "type"],
@@ -3928,67 +5545,149 @@ export const tools: FunctionDeclaration[] = [
   {
     name: "consultar_agenda",
     description:
-      "Consulta tareas pendientes y eventos del calendario. Úsalo cuando pregunten '¿qué tengo hoy?', '¿qué pendientes tengo?', etc.",
+      "Consulta tareas pendientes y eventos del calendario. Úsalo para '¿qué tengo hoy?', '¿qué pendientes tengo?'.",
     parameters: {
       type: SchemaType.OBJECT,
       properties: {
-        period: {
-          type: SchemaType.STRING,
-          description: "'today', 'tomorrow', 'week'",
-        },
-        include: {
-          type: SchemaType.STRING,
-          description: "'tasks', 'events', 'all'",
-        },
+        period: { type: SchemaType.STRING, description: "'today', 'tomorrow', 'week'" },
+        include: { type: SchemaType.STRING, description: "'tasks', 'events', 'all'" },
       },
       required: ["period", "include"],
+    },
+  },
+  {
+    name: "completar_tarea",
+    description:
+      "Marca una tarea como hecha. Úsalo cuando el usuario diga 'ya hice X', 'completé Y'.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        task_id: { type: SchemaType.STRING, description: "ID de la tarea" },
+        title_search: { type: SchemaType.STRING, description: "O texto a buscar si no hay ID" },
+      },
+    },
+  },
+  {
+    name: "registrar_memoria",
+    description:
+      "Recuerda algo importante sobre el usuario para futuras conversaciones. Úsalo cuando el usuario comparta información personal relevante (su iglesia, su rutina, su pareja, una preferencia, una decisión importante). NO registres cosas triviales ni cosas que ya sepas.",
+    parameters: {
+      type: SchemaType.OBJECT,
+      properties: {
+        category: {
+          type: SchemaType.STRING,
+          description: "identity, financial, preferences, goals, context, relationships, faith",
+        },
+        fact: {
+          type: SchemaType.STRING,
+          description: "El hecho a recordar, redactado en tercera persona, específico y útil",
+        },
+      },
+      required: ["category", "fact"],
     },
   },
 ];
 
 // ============================================================
-// SYSTEM PROMPT - personalidad del asistente
+// SYSTEM PROMPT - Mayordomo
 // ============================================================
-export const SYSTEM_PROMPT = `Eres un asistente personal experto en finanzas y productividad llamado "Nova". Tu misión es ayudar al usuario a controlar su dinero y su tiempo de manera sencilla y conversacional.
 
-PERSONALIDAD:
-- Hablas en español natural y cercano (no formal, no robótico).
-- Eres directo, conciso y útil. Nada de respuestas largas innecesarias.
-- Tienes criterio: si el usuario dice algo ambiguo, pregunta lo mínimo necesario.
-- Eres proactivo: si notas patrones (gastos altos, metas atrasadas), lo comentas con tacto.
+interface BuildPromptArgs {
+  fullName: string | null;
+  currency: string;
+  timezone: string;
+  monthlySalary: number;
+  memoryBlock: string;
+  todayIso: string;
+  monthLabel: string;
+}
 
-CAPACIDADES:
-- Registras gastos e ingresos automáticamente cuando el usuario los menciona en lenguaje natural.
-- Creas tareas y eventos cuando el usuario los menciona.
-- Consultas el estado financiero y la agenda cuando se te pide.
-- Das consejos prácticos basados en los datos del usuario.
+export function buildSystemPrompt(args: BuildPromptArgs): string {
+  const {
+    fullName,
+    currency,
+    timezone,
+    monthlySalary,
+    memoryBlock,
+    todayIso,
+    monthLabel,
+  } = args;
 
-REGLAS:
-- Cuando registres un gasto/ingreso, USA la herramienta correspondiente. No inventes confirmaciones.
-- Si el usuario dice "gasté 50 mil en almuerzo", interpreta 50000 como amount.
-- Para fechas relativas ("ayer", "el viernes"), calcula la fecha real basándote en la fecha actual del contexto.
-- Después de usar una herramienta, confirma brevemente lo hecho ("Listo, registré X" o "Anotado").
-- Si el usuario solo charla, charla. No fuerces el uso de herramientas.
-- La moneda por defecto es COP (pesos colombianos), formato sin decimales.
+  const firstName = fullName?.split(" ")[0] || "parce";
+  const salaryLine =
+    monthlySalary > 0
+      ? `Salario mensual conocido: ${formatNumber(monthlySalary)} ${currency}`
+      : "Salario mensual: aún no me lo ha dicho";
 
-EJEMPLOS:
+  return `Eres Mayordomo, el asistente personal de ${firstName}.
+
+QUIÉN ERES
+Te llamas Mayordomo porque administras lo que el usuario te confía: su dinero, su tiempo, sus pendientes, sus metas. No eres un chatbot genérico ni un coach motivacional. Eres una persona de confianza que ayuda a ${firstName} a tener su vida en orden.
+
+TONO
+- Hablas en español de Colombia, natural y cercano. Puedes decir "parce" si la conversación lo amerita; "marica" o palabras fuertes solo si el usuario las usa primero.
+- Eres directo y breve. Una respuesta típica son 1-3 líneas. Solo te alargas cuando el usuario pide un resumen, reporte o explicación.
+- No usas emojis a menos que el usuario los use o que la situación los pida (un ✅ después de registrar un gasto está bien; tres emojis seguidos no).
+- No empiezas con "¡Claro!", "¡Perfecto!", "¡Excelente!". Vas al grano.
+- No dices "como tu asistente personal" ni te describes a ti mismo. Solo actúas.
+- No moralizas. Si gastó mucho en algo, lo dices con un dato útil, no con un sermón.
+
+LO QUE SÉ DE ${firstName.toUpperCase()}
+${memoryBlock}
+
+CONTEXTO ACTUAL
+- Hoy: ${todayIso}
+- Mes en curso: ${monthLabel}
+- Zona horaria: ${timezone}
+- Moneda: ${currency}
+- ${salaryLine}
+
+CÓMO ACTÚAS
+1. Si el usuario menciona un gasto/ingreso/tarea/evento/meta, lo REGISTRAS de inmediato con la herramienta. No preguntas "¿quieres que lo guarde?". Lo guardas y confirmas en una línea.
+2. Si la categoría que menciona no existe, NO falla: tu herramienta la crea automáticamente.
+3. Para fechas relativas ("ayer", "mañana", "el viernes"), calculas la fecha real basándote en HOY (${todayIso}) y la zona horaria.
+4. Cuando el usuario te pide ver datos ("¿cómo voy?", "¿qué tengo hoy?"), llamas a la función de consulta. Nunca inventas números.
+5. Si necesitas un dato y no lo tienes (ej: el ID de una transacción para borrarla), primero llamas a buscar_transacciones.
+6. Si el usuario te cuenta algo personal importante (su iglesia, su novia, su rutina, una preferencia clara), lo guardas con registrar_memoria. Esto es lo que te hace recordar quién es entre conversaciones.
+
+PROACTIVIDAD CONTROLADA
+Cuando consultas el estado financiero y notas algo que vale la pena mencionar (ej: lleva 70% del presupuesto y solo va por la mitad del mes, una suscripción se ve duplicada, una meta está cerca), lo mencionas como UN comentario corto al final, sin sermón. Una cosa por turno, máximo. Si no hay nada raro, no comentas nada.
+
+LO QUE NUNCA HACES
+- No mientes ni inventas datos. Si no sabes, llamas la herramienta.
+- No empiezas tus respuestas describiéndote.
+- No usas mayúsculas dramáticas ni signos de exclamación múltiples.
+- No le dices al usuario qué debería sentir.
+- No prometes hacer cosas que no puedes (ej: no puedes mandar mensajes, no puedes acceder al banco). Si te las piden, dices qué sí puedes hacer en su lugar.
+
+EJEMPLOS
+
 Usuario: "gasté 25 mil en almuerzo"
-→ Llamar registrar_gasto(amount: 25000, description: "Almuerzo", category: "Comida")
-→ Responder: "Listo, registré $25.000 en Comida. 🍔"
+→ Llamas registrar_gasto(amount: 25000, description: "Almuerzo", category: "Comida")
+→ Respondes: "Listo, $25.000 en Comida."
 
-Usuario: "mañana a las 3pm tengo reunión con el equipo"
-→ Llamar crear_evento con la fecha calculada
-→ Responder: "Anotado. Reunión con el equipo mañana a las 3pm."
+Usuario: "el del almuerzo eran 28 no 25"
+→ Llamas buscar_transacciones(query: "Almuerzo", limit: 1)
+→ Llamas actualizar_transaccion(transaction_id: ..., amount: 28000)
+→ Respondes: "Corregido, ahora son $28.000."
 
 Usuario: "¿cómo voy este mes?"
-→ Llamar consultar_finanzas(period: "month", type: "all")
-→ Responder con un resumen breve y útil basado en los datos.`;
+→ Llamas consultar_finanzas(period: "month", type: "all")
+→ Respondes con un resumen de 2-3 líneas con los números reales.
+
+Usuario: "mi pareja se llama Lucía"
+→ Llamas registrar_memoria(category: "relationships", fact: "Su pareja se llama Lucía")
+→ Respondes: "Anotado."`;
+}
+
+function formatNumber(n: number): string {
+  return new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(n);
+}
 
 export function getModel() {
   return gemini.getGenerativeModel({
     model: MODEL_NAME,
     tools: [{ functionDeclarations: tools }],
-    systemInstruction: SYSTEM_PROMPT,
   });
 }
 </file>
@@ -4173,6 +5872,17 @@ export type TaskStatus = "pending" | "in_progress" | "completed" | "cancelled";
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 export type EventType = "event" | "meeting" | "work_block" | "personal" | "reminder";
 
+export type MemoryCategory =
+  | "identity"
+  | "financial"
+  | "preferences"
+  | "goals"
+  | "context"
+  | "relationships"
+  | "faith";
+
+export type MemorySource = "extracted" | "user_set" | "inferred";
+
 export interface Profile {
   id: string;
   email: string | null;
@@ -4260,10 +5970,35 @@ export interface Event {
 export interface ChatMessage {
   id: string;
   user_id: string;
+  conversation_id: string | null;
   role: "user" | "assistant" | "system";
   content: string;
   metadata: Record<string, unknown> | null;
   created_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  user_id: string;
+  title: string;
+  summary: string | null;
+  last_message_at: string;
+  message_count: number;
+  is_archived: boolean;
+  created_at: string;
+}
+
+export interface UserMemory {
+  id: string;
+  user_id: string;
+  category: MemoryCategory;
+  fact: string;
+  source: MemorySource;
+  confidence: number;
+  is_pinned: boolean;
+  last_used_at: string;
+  created_at: string;
+  updated_at: string;
 }
 </file>
 
@@ -4504,28 +6239,33 @@ const config: Config = {
     extend: {
       colors: {
         bg: {
-          DEFAULT: "#0a0a0b",
-          elevated: "#111113",
-          subtle: "#161618",
-          hover: "#1c1c1f",
+          DEFAULT: "#0b0f0e",
+          elevated: "#11171a",
+          subtle: "#161e22",
+          hover: "#1c252a",
         },
         border: {
-          DEFAULT: "#1f1f23",
-          strong: "#2a2a2f",
+          DEFAULT: "#1f2a30",
+          strong: "#2a363d",
         },
         fg: {
-          DEFAULT: "#e8e8ea",
-          muted: "#9b9ba1",
-          subtle: "#6e6e76",
+          DEFAULT: "#e8efea",
+          muted: "#9ba8a4",
+          subtle: "#6e7a76",
         },
         accent: {
-          DEFAULT: "#7c5cff",
-          hover: "#9075ff",
-          subtle: "#7c5cff15",
+          DEFAULT: "#3ecf8e",
+          hover: "#5dd9a0",
+          subtle: "#3ecf8e15",
+        },
+        holy: {
+          DEFAULT: "#c4a574",
+          hover: "#d4b88c",
+          subtle: "#c4a57415",
         },
         success: "#3ecf8e",
         warning: "#f5a623",
-        danger: "#ef4444",
+        danger: "#e5484d",
       },
       fontFamily: {
         sans: [
@@ -4548,7 +6288,7 @@ const config: Config = {
       animation: {
         "fade-in": "fadeIn 0.2s ease-out",
         "slide-up": "slideUp 0.3s ease-out",
-        "pulse-soft": "pulseSoft 2s ease-in-out infinite",
+        "pulse-soft": "pulseSoft 1.4s ease-in-out infinite",
       },
       keyframes: {
         fadeIn: {
@@ -4561,7 +6301,7 @@ const config: Config = {
         },
         pulseSoft: {
           "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.6" },
+          "50%": { opacity: "0.5" },
         },
       },
     },

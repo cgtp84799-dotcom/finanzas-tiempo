@@ -5,7 +5,6 @@ import {
   TrendingUp,
   TrendingDown,
   Wallet,
-  Target,
   ArrowRight,
   MessageSquare,
   Plus,
@@ -14,20 +13,22 @@ import type { Transaction, Task, Event, Goal } from "@/types";
 
 export default async function DashboardPage() {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return null;
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("currency, full_name")
+    .select("currency, full_name, monthly_salary")
     .eq("id", user.id)
     .single();
 
   const currency = profile?.currency || "COP";
+  const salary = Number(profile?.monthly_salary) || 0;
   const { start: monthStart, end: monthEnd } = getMonthRange();
   const { start: dayStart, end: dayEnd } = getDayRange();
 
-  // Transacciones del mes
   const { data: monthTxs } = await supabase
     .from("transactions")
     .select("*, category:categories(name, icon, color)")
@@ -37,11 +38,14 @@ export default async function DashboardPage() {
     .order("date", { ascending: false });
 
   const transactions = (monthTxs as Transaction[]) || [];
-  const income = transactions.filter((t) => t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
-  const expense = transactions.filter((t) => t.type === "expense").reduce((s, t) => s + Number(t.amount), 0);
+  const income = transactions
+    .filter((t) => t.type === "income")
+    .reduce((s, t) => s + Number(t.amount), 0);
+  const expense = transactions
+    .filter((t) => t.type === "expense")
+    .reduce((s, t) => s + Number(t.amount), 0);
   const balance = income - expense;
 
-  // Tareas pendientes hoy
   const { data: todayTasks } = await supabase
     .from("tasks")
     .select("*")
@@ -51,7 +55,6 @@ export default async function DashboardPage() {
     .order("due_date", { ascending: true })
     .limit(5);
 
-  // Eventos de hoy
   const { data: todayEvents } = await supabase
     .from("events")
     .select("*")
@@ -60,7 +63,6 @@ export default async function DashboardPage() {
     .lte("start_time", dayEnd.toISOString())
     .order("start_time", { ascending: true });
 
-  // Metas activas
   const { data: goals } = await supabase
     .from("goals")
     .select("*")
@@ -72,19 +74,64 @@ export default async function DashboardPage() {
   const greeting = getGreeting();
   const firstName = profile?.full_name?.split(" ")[0] || "tú";
 
+  // Cuánto del salario llevas gastado (solo si hay salario seteado)
+  const salaryUsedPct = salary > 0 ? Math.round((expense / salary) * 100) : null;
+  const today = new Date();
+  const monthDays = monthEnd.getDate();
+  const dayOfMonth = today.getDate();
+  const monthProgressPct = Math.round((dayOfMonth / monthDays) * 100);
+
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex items-end justify-between">
         <div>
           <p className="text-sm text-fg-muted">{greeting}</p>
-          <h1 className="text-2xl md:text-3xl font-semibold mt-0.5">Hola, {firstName}</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold mt-0.5">
+            Hola, {firstName}
+          </h1>
         </div>
         <Link href="/chat" className="btn-primary">
           <MessageSquare className="w-4 h-4" />
-          <span className="hidden sm:inline">Hablar con Nova</span>
+          <span className="hidden sm:inline">Hablar con Mayordomo</span>
         </Link>
       </div>
+
+      {/* Pulso del mes (solo si hay salario) */}
+      {salaryUsedPct !== null && (
+        <section className="card p-5">
+          <div className="flex items-center justify-between text-sm mb-2">
+            <span className="text-fg-muted">Llevas del salario</span>
+            <span className="tabular-nums font-medium">
+              {salaryUsedPct}% gastado · {monthProgressPct}% del mes
+            </span>
+          </div>
+          <div className="h-2 bg-bg-subtle rounded-full overflow-hidden relative">
+            <div
+              className={`h-full transition-all ${
+                salaryUsedPct > monthProgressPct + 10
+                  ? "bg-warning"
+                  : salaryUsedPct > 100
+                  ? "bg-danger"
+                  : "bg-accent"
+              }`}
+              style={{ width: `${Math.min(salaryUsedPct, 100)}%` }}
+            />
+            {/* Marca de "donde deberías ir" */}
+            <div
+              className="absolute top-0 bottom-0 w-px bg-fg-muted/40"
+              style={{ left: `${monthProgressPct}%` }}
+            />
+          </div>
+          <p className="text-xs text-fg-subtle mt-2">
+            {salaryUsedPct > monthProgressPct + 10
+              ? "Vas más rápido que el mes — ojo con el ritmo."
+              : salaryUsedPct < monthProgressPct - 10
+              ? "Vas con margen frente al mes."
+              : "Vas en línea con el mes."}
+          </p>
+        </section>
+      )}
 
       {/* Cards de finanzas */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -110,19 +157,22 @@ export default async function DashboardPage() {
 
       {/* Grid de info */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Hoy */}
         <section className="card p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold">Hoy</h2>
-            <Link href="/tiempo" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+            <Link
+              href="/tiempo"
+              className="text-xs text-fg-muted hover:text-fg flex items-center gap-1"
+            >
               Ver todo <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
 
-          {(!todayEvents || todayEvents.length === 0) && (!todayTasks || todayTasks.length === 0) ? (
+          {(!todayEvents || todayEvents.length === 0) &&
+          (!todayTasks || todayTasks.length === 0) ? (
             <EmptyState
               text="Sin pendientes hoy"
-              hint="Háblale a Nova para crear tu primer evento o tarea"
+              hint="Cuéntale a Mayordomo qué tienes en mente"
             />
           ) : (
             <div className="space-y-2">
@@ -136,11 +186,13 @@ export default async function DashboardPage() {
           )}
         </section>
 
-        {/* Metas */}
         <section className="card p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold">Metas activas</h2>
-            <Link href="/metas" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+            <Link
+              href="/metas"
+              className="text-xs text-fg-muted hover:text-fg flex items-center gap-1"
+            >
               Ver todas <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
@@ -148,7 +200,7 @@ export default async function DashboardPage() {
           {!goals || goals.length === 0 ? (
             <EmptyState
               text="Aún sin metas"
-              hint="Define tu primera meta financiera"
+              hint='Dile a Mayordomo: "quiero ahorrar 5 millones para diciembre"'
             />
           ) : (
             <div className="space-y-3">
@@ -164,7 +216,10 @@ export default async function DashboardPage() {
       <section className="card p-5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold">Movimientos recientes</h2>
-          <Link href="/finanzas" className="text-xs text-fg-muted hover:text-fg flex items-center gap-1">
+          <Link
+            href="/finanzas"
+            className="text-xs text-fg-muted hover:text-fg flex items-center gap-1"
+          >
             Ver todos <ArrowRight className="w-3 h-3" />
           </Link>
         </div>
@@ -172,7 +227,7 @@ export default async function DashboardPage() {
         {transactions.length === 0 ? (
           <EmptyState
             text="Sin movimientos este mes"
-            hint='Dile a Nova: "gasté 20 mil en almuerzo"'
+            hint='Dile a Mayordomo: "gasté 20 mil en almuerzo"'
           />
         ) : (
           <div className="divide-y divide-border">
@@ -183,10 +238,10 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      {/* Floating CTA mobile */}
       <Link
         href="/chat"
         className="md:hidden fixed bottom-20 right-4 w-14 h-14 rounded-full bg-accent shadow-lg shadow-accent/30 flex items-center justify-center text-white z-30"
+        aria-label="Hablar con Mayordomo"
       >
         <Plus className="w-6 h-6" />
       </Link>
@@ -239,7 +294,7 @@ function EventRow({ event }: { event: Event }) {
     <div className="flex items-center gap-3 py-2">
       <div
         className="w-1 h-8 rounded-full"
-        style={{ backgroundColor: event.color || "#7c5cff" }}
+        style={{ backgroundColor: event.color || "#3ecf8e" }}
       />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{event.title}</p>
@@ -311,7 +366,7 @@ function TransactionRow({ tx, currency }: { tx: Transaction; currency: string })
     <div className="flex items-center gap-3 py-3">
       <div
         className="w-9 h-9 rounded-md flex items-center justify-center text-base"
-        style={{ backgroundColor: (cat?.color || "#7c5cff") + "20" }}
+        style={{ backgroundColor: (cat?.color || "#3ecf8e") + "20" }}
       >
         {cat?.icon || "💰"}
       </div>

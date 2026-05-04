@@ -11,11 +11,15 @@ export default function HomePage() {
             <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
-            <span className="font-semibold text-fg">Finanzas y Tiempo</span>
+            <span className="font-semibold text-fg">Mayordomo</span>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/login" className="btn-ghost text-sm">Entrar</Link>
-            <Link href="/signup" className="btn-primary text-sm">Empezar</Link>
+            <Link href="/login" className="btn-ghost text-sm">
+              Entrar
+            </Link>
+            <Link href="/signup" className="btn-primary text-sm">
+              Empezar
+            </Link>
           </div>
         </div>
       </nav>
@@ -25,15 +29,16 @@ export default function HomePage() {
         <div className="max-w-4xl mx-auto text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-subtle border border-accent/20 text-accent text-xs font-medium mb-6">
             <Sparkles className="w-3 h-3" />
-            Tu asistente personal con IA
+            Tu mayordomo personal con IA
           </div>
           <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-fg mb-6">
-            Controla tu dinero <br />
-            y tu tiempo. <span className="text-accent">Hablando.</span>
+            Tu plata y tu tiempo. <br />
+            <span className="text-accent">En orden.</span>
           </h1>
           <p className="text-lg text-fg-muted max-w-xl mx-auto mb-10">
-            Una sola app, sin formularios complicados. Le hablas como a un amigo y
-            ella organiza tus gastos, ingresos, tareas y agenda por ti.
+            Le hablas natural y él se encarga. Registra tus gastos, tus eventos,
+            tus metas. Te recuerda quién eres, cómo gastas, qué te falta. Como
+            un mayordomo digital que vive en tu bolsillo.
           </p>
           <div className="flex items-center justify-center gap-3">
             <Link href="/signup" className="btn-primary text-base px-6 py-3">
@@ -52,23 +57,23 @@ export default function HomePage() {
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
             <FeatureCard
               icon={<MessageSquare className="w-5 h-5" />}
-              title="Chat con IA"
-              desc="Hablas natural. 'Gasté 20 mil en almuerzo' y listo."
+              title="Hablas, él anota"
+              desc="“Gasté 25 mil en almuerzo” y listo. Sin formularios."
             />
             <FeatureCard
               icon={<Wallet className="w-5 h-5" />}
-              title="Finanzas"
-              desc="Gastos, ingresos, presupuestos y reportes claros."
+              title="Tu plata, clara"
+              desc="Gastos, ingresos, presupuestos y diezmo en un solo lugar."
             />
             <FeatureCard
               icon={<Clock className="w-5 h-5" />}
-              title="Tiempo"
-              desc="Tareas, eventos y bloques de trabajo."
+              title="Tu tiempo, tuyo"
+              desc="Tareas, eventos, recordatorios y bloques de trabajo."
             />
             <FeatureCard
               icon={<Target className="w-5 h-5" />}
-              title="Metas"
-              desc="Define objetivos y mide tu progreso real."
+              title="Tus metas, vivas"
+              desc="Define lo que quieres lograr y mide tu progreso real."
             />
           </div>
         </div>

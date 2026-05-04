@@ -14,6 +14,7 @@ import {
   Settings,
   Sparkles,
   LogOut,
+  Brain,
 } from "lucide-react";
 
 const links = [
@@ -44,7 +45,7 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
           <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
             <Sparkles className="w-4 h-4 text-white" />
           </div>
-          <span className="font-semibold">Finanzas & Tiempo</span>
+          <span className="font-semibold">Mayordomo</span>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1">
@@ -70,6 +71,18 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
         </nav>
 
         <div className="border-t border-border p-3">
+          <Link
+            href="/configuracion/memoria"
+            className={cn(
+              "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors mb-1",
+              pathname.startsWith("/configuracion/memoria")
+                ? "bg-accent-subtle text-accent"
+                : "text-fg-muted hover:text-fg hover:bg-bg-hover"
+            )}
+          >
+            <Brain className="w-4 h-4" />
+            Recuerdos
+          </Link>
           <Link
             href="/configuracion"
             className={cn(
@@ -102,7 +115,7 @@ export function AppNav({ user }: { user: { email?: string | null; name: string |
             <div className="w-7 h-7 rounded-md bg-gradient-to-br from-accent to-accent-hover flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
-            <span className="font-semibold text-sm">Finanzas & Tiempo</span>
+            <span className="font-semibold text-sm">Mayordomo</span>
           </div>
           <Link href="/configuracion" className="btn-ghost p-2">
             <Settings className="w-4 h-4" />

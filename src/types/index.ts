@@ -3,6 +3,17 @@ export type TaskStatus = "pending" | "in_progress" | "completed" | "cancelled";
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 export type EventType = "event" | "meeting" | "work_block" | "personal" | "reminder";
 
+export type MemoryCategory =
+  | "identity"
+  | "financial"
+  | "preferences"
+  | "goals"
+  | "context"
+  | "relationships"
+  | "faith";
+
+export type MemorySource = "extracted" | "user_set" | "inferred";
+
 export interface Profile {
   id: string;
   email: string | null;
@@ -90,8 +101,33 @@ export interface Event {
 export interface ChatMessage {
   id: string;
   user_id: string;
+  conversation_id: string | null;
   role: "user" | "assistant" | "system";
   content: string;
   metadata: Record<string, unknown> | null;
   created_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  user_id: string;
+  title: string;
+  summary: string | null;
+  last_message_at: string;
+  message_count: number;
+  is_archived: boolean;
+  created_at: string;
+}
+
+export interface UserMemory {
+  id: string;
+  user_id: string;
+  category: MemoryCategory;
+  fact: string;
+  source: MemorySource;
+  confidence: number;
+  is_pinned: boolean;
+  last_used_at: string;
+  created_at: string;
+  updated_at: string;
 }

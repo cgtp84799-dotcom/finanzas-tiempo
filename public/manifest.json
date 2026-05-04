@@ -1,13 +1,13 @@
 {
-  "name": "Finanzas y Tiempo",
-  "short_name": "F&T",
-  "description": "Control personal de finanzas y tiempo con asistente IA",
+  "name": "Mayordomo",
+  "short_name": "Mayordomo",
+  "description": "Tu mayordomo personal: dinero, tiempo, metas y vida en orden.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0a0a0b",
-  "theme_color": "#7c5cff",
+  "background_color": "#0b0f0e",
+  "theme_color": "#3ecf8e",
   "categories": ["productivity", "finance", "lifestyle"],
   "lang": "es",
   "dir": "ltr",
@@ -39,14 +39,14 @@
   ],
   "shortcuts": [
     {
-      "name": "Chat con IA",
+      "name": "Hablar con Mayordomo",
       "short_name": "Chat",
-      "description": "Hablar con tu asistente personal",
+      "description": "Cuéntale algo a tu mayordomo",
       "url": "/chat",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Dashboard",
+      "name": "Inicio",
       "short_name": "Inicio",
       "url": "/dashboard",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
